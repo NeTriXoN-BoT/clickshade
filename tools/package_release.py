@@ -19,7 +19,7 @@ VERSION = '1.1'
 SOURCE_DIRS = ('src', 'resources', 'tests', 'tools', 'sounds', 'THIRD_PARTY_NOTICES',
                'linux', 'assets', 'docs', '.github')
 SOURCE_ROOT_FILES = ('CMakeLists.txt', 'README.md', 'LICENSE', 'CHANGELOG.md',
-    'CONTRIBUTING.md', 'SECURITY.md', 'RELEASE-NOTES.md', 'RELEASE-README.md',
+    'MAINTENANCE.md', 'SECURITY.md', 'RELEASE-NOTES.md', 'RELEASE-README.md',
     'build-windows.cmd', 'Restore-cursors.cmd', '.gitignore', '.gitattributes')
 BUILD_DEBRIS = {'.pyc', '.o', '.obj', '.exe', '.pdb', '.ilk', '.log', '.tmp', '.bak', '.bmp', '.ini'}
 

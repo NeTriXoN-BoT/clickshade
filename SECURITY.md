@@ -161,11 +161,8 @@ certification.
 
 ## Reporting
 
-When publishing the repository, enable GitHub private vulnerability reporting.
-Use **Security → Report a vulnerability** for a reproducible security issue. If
-that option is unavailable, ask the maintainer for a private reporting route
-without posting sensitive local paths or exploit details in a public issue.
-No unowned contact address is supplied in this template.
+GitHub private vulnerability reporting is currently disabled for ClickShade.
+Keep sensitive local paths and vulnerability details private.
 
 Only the latest release/development line is maintained unless the maintainer
 establishes a backport policy. No response-time commitment is implied.

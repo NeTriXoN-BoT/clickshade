@@ -1,10 +1,10 @@
-# Contributing to ClickShade
+# Maintaining ClickShade
 
 Read README.md and docs/ARCHITECTURE.md before changing cursor behavior.
 A small, responsive native utility is the product. Preserve the custom GUI,
 user colors, independent controls, and restoration behavior.
 
-## Useful contributions
+## Testing priorities
 
 Native Windows acceptance on real displays is especially valuable. Include
 Windows version, monitor/DPI/refresh setup, cursor theme/size, application,
@@ -34,9 +34,8 @@ Keep overlays non-activating and input-transparent. Restore owned cursor state
 on pause, error, exit, and backend changes. Never write permanent cursor-theme
 settings as a shortcut for runtime effects.
 
-A pull request should explain the concrete problem, changed behavior, validation,
-and remaining limitations. Include a real application screenshot for visible UI
-changes. Add a focused test when behavior or resource ownership warrants it;
+Record the problem, changed behavior, validation and remaining limitations.
+Include a real application screenshot for visible UI changes. Add a focused test when behavior or resource ownership warrants it;
 avoid tests that merely restate the implementation. Register a headless test
 with `add_test` in CMakeLists.txt (or linux/CMakeLists.txt): CI runs every
 registered test through `ctest` on both platforms. `linux/build.sh --test` and
@@ -44,7 +43,7 @@ registered test through `ctest` on both platforms. `linux/build.sh --test` and
 add a new Linux suite there too. Suites that move the pointer, replace cursors or
 open windows stay unregistered and need `--run` on an isolated desktop.
 
-Contributions are accepted under the project's MIT license. Do not add another
+ClickShade uses the MIT license. Do not add another
 product's private source, cursor assets, sounds, or incompatible licensed code.
 
 ## Original assets

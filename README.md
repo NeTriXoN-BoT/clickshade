@@ -190,7 +190,7 @@ Only one instance runs per session; a second launch just opens the settings wind
 
 ## Help
 
-For security reports, see [SECURITY.md](SECURITY.md).
+See the [security notes](SECURITY.md).
 
 <details>
 <summary><strong>Troubleshooting</strong></summary>
