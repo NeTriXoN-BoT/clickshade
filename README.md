@@ -190,7 +190,7 @@ Only one instance runs per session; a second launch just opens the settings wind
 
 ## Help
 
-For a bug or feature request, [open an issue](https://github.com/NeTriXoN-BoT/clickshade/issues). Include your operating system, ClickShade version and what happened. For security reports, see [SECURITY.md](SECURITY.md).
+For security reports, see [SECURITY.md](SECURITY.md).
 
 <details>
 <summary><strong>Troubleshooting</strong></summary>
@@ -255,7 +255,7 @@ Xwayland is not a route to global native Wayland input. KDE Plasma, wlroots and 
 </details>
 
 <details>
-<summary><strong>Build from source and contribute</strong></summary>
+<summary><strong>Build from source</strong></summary>
 
 ClickShade is C++17. On Windows it observes the mouse through Raw Input without blocking it, replaces system cursor roles with its own prepared multi-size cursor files, draws effects in small click-through layered windows paced by one-shot timer deadlines, hosts the magnifier lens in the Windows Magnification API, and mixes sound in a sixteen-voice WASAPI mixer with a waveOut fallback. A dedicated receiver thread keeps accessibility-event floods out of the input and render queues. On Linux it uses XInput 2 and XFixes with Cairo overlays, and talks to the GNOME extension over D-Bus. The design is written up in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and the effect references (KDE, Apple, screen-recorder conventions) in [docs/EFFECTS.md](docs/EFFECTS.md).
 
@@ -285,7 +285,7 @@ ctest --test-dir build-linux --output-on-failure
 node linux/gnome-extension/tests.mjs
 ```
 
-`python tools/package_release.py` builds the release ZIP from both binaries and checks architectures, freshness and checksums. The **Draft release** workflow does the same on GitHub for an existing tag. Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+`python tools/package_release.py` builds the release ZIP from both binaries and checks architectures, freshness and checksums. The **Draft release** workflow does the same on GitHub for an existing tag.
 
 The **Draft release** workflow also attaches an identical copy named `ClickShade-Windows-Linux.zip`. The **Update download asset** workflow maintains that name when a release is published, including releases uploaded manually. The README's `/releases/latest/download/ClickShade-Windows-Linux.zip` link therefore follows the latest stable release without a README edit. To refresh the copy on an existing release, run **Update download asset** from Actions and enter its tag (or leave it blank for the latest stable release).
 
