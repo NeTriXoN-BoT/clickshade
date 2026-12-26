@@ -9,6 +9,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 from pathlib import Path
+import re
 import stat
 import struct
 import subprocess
@@ -21,6 +22,8 @@ SOURCE_DIRS = ('src', 'resources', 'tests', 'tools', 'sounds', 'THIRD_PARTY_NOTI
 SOURCE_ROOT_FILES = ('CMakeLists.txt', 'README.md', 'LICENSE', 'CHANGELOG.md',
     'MAINTENANCE.md', 'SECURITY.md', 'RELEASE-NOTES.md', 'RELEASE-README.md',
     'build-windows.cmd', 'Restore-cursors.cmd', '.gitignore', '.gitattributes')
+# Text between these markers is shown on GitHub but left out of the ZIP.
+GITHUB_ONLY = re.compile(rb'\r?\n<!-- github-only -->.*?<!-- /github-only -->\r?\n', re.S)
 BUILD_DEBRIS = {'.pyc', '.o', '.obj', '.exe', '.pdb', '.ilk', '.log', '.tmp', '.bak', '.bmp', '.ini'}
 
 
@@ -88,7 +91,8 @@ def main() -> None:
         entries[name] = (data, 0o755 if executable else 0o644)
     def add_file(name: str, path: Path, executable: bool | None = None) -> None:
         mode = bool(path.stat().st_mode & stat.S_IXUSR) if executable is None else executable
-        add(name, path.read_bytes(), mode)
+        data = path.read_bytes()
+        add(name, GITHUB_ONLY.sub(b'', data) if path.suffix == '.md' else data, mode)
 
     add('Windows/ClickShade.exe', windows)
     add('Linux/ClickShade', linux, True)
