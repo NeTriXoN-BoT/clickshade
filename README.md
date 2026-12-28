@@ -292,7 +292,7 @@ The **Draft release** workflow also attaches an identical copy named `ClickShade
 </details>
 
 <details>
-<summary><strong>Privacy and project transparency</strong></summary>
+<summary><strong>Privacy</strong></summary>
 
 - It never moves the pointer, changes mouse speed or acceleration, or replays input. Effects follow the position Windows reports.
 - It does not record what you type. Keyboard input is observed only while keyboard sounds or the key display are on. Sounds only learn whether an ordinary key, Space, Enter or Backspace went down; the key display turns a press into a keycap or a typed character that is dropped as soon as its row fades.
