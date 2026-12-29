@@ -218,7 +218,8 @@ which exists in memory while its row is on screen and nowhere else; nothing is r
 
 **Every key** hides typing in password fields. Before a key that could reveal typed
 text is shown, ClickShade asks Windows whether the focused field is a password
-field; if it is, or if Windows gives no answer, the key is dropped. Shortcuts,
+field; if it is, or if Windows gives no quick answer, the key is dropped. Typed
+letters therefore appear about a tenth of a second after the press. Shortcuts,
 Enter, Tab and arrows still show. Standard Windows text boxes, the common browsers
 and most modern apps answer this question. Terminals (`ssh`, `sudo`), games and
 apps that draw their own text boxes do not say that a field holds a password, so

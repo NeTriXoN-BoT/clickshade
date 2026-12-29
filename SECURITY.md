@@ -46,8 +46,8 @@ screen. Each key that could reveal typed text waits on a separate thread while
 ClickShade asks Windows about the focused field: the `ES_PASSWORD` style of a
 standard text box, otherwise the UI Automation property `IsPassword`. No name,
 text or other property of the field is read. The key is shown only if the field
-was a normal one both before and after the press; a password field, a timeout
-(0.5 seconds) or an error drops it. This is a safeguard, not a guarantee: a
+was a normal one both before the press and shortly after it; a password field, a
+late answer (more than 0.4 seconds) or an error drops it. This is a safeguard, not a guarantee: a
 terminal, a game or an application that does not report its password field looks
 like any other text. **Shortcuts only** never shows typed text and asks nothing.
 

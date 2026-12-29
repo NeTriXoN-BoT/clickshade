@@ -5,16 +5,19 @@
 #include <objbase.h>
 #include <uiautomation.h>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cwchar>
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace clickshade {
 namespace {
 constexpr std::size_t kQueueLimit = 64;
 constexpr DWORD kAnswerTimeoutMs = 500;
+constexpr ULONGLONG kLookAgainMs = 200;
 
 template <typename T>
 class ComPointer {
@@ -84,34 +87,41 @@ private:
 } // namespace
 
 struct TypingGuard::Impl {
-    struct Item { Key key; bool check = false; };
+    struct Item { Key key; ULONGLONG pressed = 0; bool reveals = false; };
 
     std::thread worker;
     std::mutex mutex;
     std::condition_variable wake;
-    std::deque<Item> queue; // Protected by mutex, like the next two.
+    std::deque<Item> queue;  // Protected by mutex, like the next three.
     bool stopping = false;
-    bool changed = false;   // SetActive changed "active".
+    bool changed = false;    // SetActive changed "active".
+    bool focusMoved = false; // Look at the field again soon.
     std::atomic<bool> active{false};
     Sink sink = nullptr;
     void* context = nullptr;
     HWND notifyWindow = nullptr;
     UINT notifyMessage = 0;
 
-    void Add(const Item& item) noexcept {
+    void Add(const Key& key) noexcept {
         if (!active.load()) return;
         try {
             std::lock_guard<std::mutex> lock(mutex);
-            if (item.check && !queue.empty() && queue.back().check) return;
             if (queue.size() >= kQueueLimit) return;
-            queue.push_back(item);
+            queue.push_back({key, GetTickCount64(), RevealsTyping(key.virtualKey, key.modifiers)});
         } catch (...) { return; }
         wake.notify_one();
     }
 
-    static void FocusMoved(void* context, DWORD, HWND, LONG, LONG, DWORD) {
-        static_cast<Impl*>(context)->Add({{}, true});
+    void Look() noexcept {
+        if (!active.load()) return;
+        try {
+            std::lock_guard<std::mutex> lock(mutex);
+            focusMoved = true;
+        } catch (...) { return; }
+        wake.notify_one();
     }
+
+    static void FocusMoved(void* context, DWORD, HWND, LONG, LONG, DWORD) { static_cast<Impl*>(context)->Look(); }
 
     void Run() noexcept {
         const HRESULT apartment = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -124,39 +134,67 @@ struct TypingGuard::Impl {
         TypingGate gate;
         WinEventListener focus;
         bool opened = false, available = false, listening = false;
+        ULONGLONG lookAgain = 0; // One more look after a focus change; zero: none.
+        const auto ask = [&] { const FocusedField field = probe.Ask(); gate.Seen(field, GetTickCount64()); };
         for (;;) {
-            Item item;
-            bool pending = false;
+            bool look = false;
             {
                 std::unique_lock<std::mutex> lock(mutex);
-                wake.wait(lock, [this] { return stopping || changed || !queue.empty(); });
-                if (stopping) return;
+                for (;;) {
+                    if (stopping) return;
+                    if (!active.load()) queue.clear();
+                    // A typed key at the front waits until the application has
+                    // had time to report a moved focus; others can go at once.
+                    const ULONGLONG now = GetTickCount64();
+                    ULONGLONG due = lookAgain;
+                    if (!queue.empty()) {
+                        const ULONGLONG ready = queue.front().reveals ? queue.front().pressed + TypingGate::kSettleMs : now;
+                        if (!due || ready < due) due = ready;
+                    }
+                    if (changed || focusMoved || (due && due <= now)) break;
+                    if (due) wake.wait_for(lock, std::chrono::milliseconds(due - now));
+                    else wake.wait(lock);
+                }
                 changed = false;
-                if (!active.load()) queue.clear();
-                else if (!queue.empty()) { item = queue.front(); queue.pop_front(); pending = true; }
+                look = focusMoved;
+                focusMoved = false;
             }
             const bool wanted = active.load();
-            if (!wanted && listening) { focus.Stop(); listening = false; gate = {}; }
-            if (wanted && !opened) {
+            if (!wanted) {
+                if (listening) { focus.Stop(); listening = false; }
+                gate = {};
+                lookAgain = 0;
+                continue;
+            }
+            if (!opened) {
                 opened = true;
                 available = probe.Open();
                 if (!available && notifyWindow) PostMessageW(notifyWindow, notifyMessage, 0, 0);
             }
-            if (wanted && available && !listening) {
+            if (available && !listening) {
                 std::wstring ignored; // Without the events every key is still checked.
                 focus.Start({{EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND},
                              {EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS}}, FocusMoved, this, ignored);
                 listening = true;
-                gate.Seen(probe.Ask(), GetTickCount64());
+                look = true;
             }
-            if (!pending) continue;
-            if (item.check) {
-                if (available) gate.Seen(probe.Ask(), GetTickCount64());
-                continue;
+            const ULONGLONG asked = GetTickCount64();
+            if (look) lookAgain = asked + kLookAgainMs;
+            else if (lookAgain && asked >= lookAgain) { look = true; lookAgain = 0; }
+            // One answer serves every key that was pressed long enough before it.
+            std::vector<Item> ready;
+            bool check = look;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                while (!queue.empty() && (!queue.front().reveals || queue.front().pressed + TypingGate::kSettleMs <= asked)) {
+                    check = check || queue.front().reveals;
+                    ready.push_back(queue.front());
+                    queue.pop_front();
+                }
             }
-            if (RevealsTyping(item.key.virtualKey, item.key.modifiers) &&
-                !(available && gate.Allow(probe.Ask(), GetTickCount64()))) continue;
-            if (active.load() && sink) sink(context, item.key);
+            if (check && available) ask();
+            for (const Item& item : ready)
+                if ((!item.reveals || (available && gate.Allows(item.pressed))) && active.load() && sink) sink(context, item.key);
         }
     }
 };
@@ -186,8 +224,8 @@ void TypingGuard::SetActive(bool active) noexcept {
 }
 
 bool TypingGuard::Active() const noexcept { return impl_->active.load(); }
-void TypingGuard::Submit(const Key& key) noexcept { impl_->Add({key, false}); }
-void TypingGuard::Recheck() noexcept { impl_->Add({{}, true}); }
+void TypingGuard::Submit(const Key& key) noexcept { impl_->Add(key); }
+void TypingGuard::Recheck() noexcept { impl_->Look(); }
 
 void TypingGuard::Stop() noexcept {
     if (!impl_->worker.joinable()) return;

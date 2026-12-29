@@ -172,14 +172,25 @@ int wmain() {
     {
         using Field = FocusedField;
         TypingGate gate;
-        Check(!gate.Allow(Field::Plain, 1000) && gate.Allow(Field::Plain, 1001), "nothing shows before a first look at the field");
-        Check(!gate.Allow(Field::Password, 1100) && !gate.Allow(Field::Password, 1200), "a password field hides typing");
-        Check(!gate.Allow(Field::Plain, 1300) && !gate.Allow(Field::Plain, 1301) && gate.Allow(Field::Plain, 1300 + TypingGate::kPasswordMarginMs),
-              "typing shows again only a moment after the password field is left");
-        Check(!gate.Allow(Field::Unknown, 2000) && !gate.Allow(Field::Plain, 2001) && gate.Allow(Field::Plain, 2002),
-              "no answer hides typing");
-        gate.Seen(Field::Password, 3000); gate.Seen(Field::Unknown, 3001); gate.Seen(Field::Plain, 3002);
-        Check(!gate.Allow(Field::Plain, 3003) && gate.Allow(Field::Plain, 3300), "leaving through an unknown field keeps the margin");
+        Check(!gate.Allows(1000), "nothing shows before a first look at the field");
+        gate.Seen(Field::Plain, 1000);
+        Check(!gate.Allows(990) && !gate.Allows(1010), "a key needs an answer both before and after its press");
+        gate.Seen(Field::Plain, 1120);
+        Check(gate.Allows(1010) && gate.Allows(1100), "typing in a normal field shows");
+        gate.Seen(Field::Password, 1300);
+        Check(!gate.Allows(1250) && !gate.Allows(1300), "a password field hides typing, also the letter just before it was seen");
+        gate.Seen(Field::Plain, 2000);
+        Check(!gate.Allows(1700) && !gate.Allows(1990), "a password's last letters stay hidden when the answer comes after the field was left");
+        gate.Seen(Field::Plain, 2300);
+        Check(!gate.Allows(2100) && gate.Allows(2000 + TypingGate::kPasswordMarginMs), "typing shows again a moment after the password field");
+        gate.Seen(Field::Plain, 5000);
+        Check(!gate.Allows(5000 - TypingGate::kFreshMs - 1) && gate.Allows(5000 - TypingGate::kFreshMs), "a late answer hides typing");
+        gate.Seen(Field::Unknown, 6000);
+        Check(!gate.Allows(5950), "no answer hides typing");
+        gate.Seen(Field::Plain, 6100); gate.Seen(Field::Plain, 6200);
+        Check(!gate.Allows(6050) && gate.Allows(6150), "and typing shows again after the next answers");
+        gate.Seen(Field::Password, 7000); gate.Seen(Field::Unknown, 7100); gate.Seen(Field::Plain, 7200); gate.Seen(Field::Plain, 7400);
+        Check(!gate.Allows(7250) && gate.Allows(7350), "leaving through an unknown field keeps the margin");
     }
     std::printf("RESULT %d passed, %d failed; labels and policy only, no input observation.\n", passed, failed);
     return failed ? 1 : 0;

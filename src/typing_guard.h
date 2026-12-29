@@ -11,28 +11,41 @@ namespace clickshade {
 
 enum class FocusedField { Unknown, Plain, Password };
 
-// Decides whether one typed key may be shown. The field has to be a normal one
-// both before and after the press: the focus can move between a press and its
-// check, and a password's last letter must not appear because of that.
+// Decides whether one typed key may be shown. An answer describes the field at
+// the time of the answer, not at the time of the press, and applications can
+// answer late. So a key counts as normal text only if a normal field was already
+// confirmed before the press, is confirmed again a moment after it, and that
+// second answer did not take long.
 class TypingGate {
 public:
+    // Applications report a moved focus a little late, so a key is judged this
+    // long after its press.
+    static constexpr unsigned long long kSettleMs = 100;
+    // An answer later than this says nothing about the press any more.
+    static constexpr unsigned long long kFreshMs = 400;
     // Typing stays hidden this long after a password field lost the focus.
     static constexpr unsigned long long kPasswordMarginMs = 150;
 
-    void Seen(FocusedField field, unsigned long long nowMs) noexcept {
-        if (last_ == FocusedField::Password && field != FocusedField::Password) passwordLeft_ = nowMs + 1;
-        last_ = field;
+    void Seen(FocusedField field, unsigned long long answeredMs) noexcept {
+        if (field == FocusedField::Password) leftPassword_ = true;
+        if (field != FocusedField::Plain) plain_ = false;
+        else if (!plain_) {
+            plain_ = true;
+            plainFrom_ = answeredMs + (leftPassword_ ? kPasswordMarginMs : 0);
+            leftPassword_ = false;
+        }
+        answered_ = answeredMs;
     }
-    bool Allow(FocusedField field, unsigned long long nowMs) noexcept {
-        const bool plainBefore = last_ == FocusedField::Plain;
-        Seen(field, nowMs);
-        return plainBefore && field == FocusedField::Plain &&
-               (!passwordLeft_ || nowMs + 1 - passwordLeft_ >= kPasswordMarginMs);
+    // Uses the last answer, which has to be newer than the press.
+    bool Allows(unsigned long long pressedMs) const noexcept {
+        return plain_ && pressedMs >= plainFrom_ && answered_ >= pressedMs && answered_ - pressedMs <= kFreshMs;
     }
 
 private:
-    FocusedField last_ = FocusedField::Unknown;
-    unsigned long long passwordLeft_ = 0; // Tick + 1; zero: never.
+    bool plain_ = false;          // The last answer was a normal field.
+    bool leftPassword_ = false;   // A password field was seen since the last normal one.
+    unsigned long long plainFrom_ = 0; // Presses from here on fell into the normal field.
+    unsigned long long answered_ = 0;
 };
 
 class TypingGuard {
@@ -52,8 +65,9 @@ public:
     // nothing and holds nothing.
     void SetActive(bool active) noexcept;
     bool Active() const noexcept;
-    // Keys leave in the order they arrive. Keys that reveal no text pass
-    // without a check; a hidden key is dropped, never kept.
+    // Keys leave in the order they arrive, typed ones about a tenth of a second
+    // after the press. Keys that reveal no text need no check; a hidden key is
+    // dropped, never kept.
     void Submit(const Key& key) noexcept;
     // Something may have moved the focus.
     void Recheck() noexcept;
