@@ -1,12 +1,11 @@
-# ClickShade 1.1
+# ClickShade 1.2
 
 Cursor feedback, highlights, click effects and sounds for Windows and Linux.
 Written in C++ with local settings and no telemetry.
 
-New in 1.1: cursors stay sharp at any Windows pointer size and display scaling,
-the fullscreen rule pauses only games (browsers, videos and presentations keep
-their effects), effects hide with a hidden pointer such as YouTube's idle player,
-and the highlight, spotlight and magnifier keep up better with fast movement.
+New in 1.2: an optional notice when a newer version is out, profiles you can
+switch from the tray menu, a key display that hides typing in recognized password
+fields, and shortcuts with clicks and the mouse wheel shown correctly.
 See [source/CHANGELOG.md](source/CHANGELOG.md) for everything else.
 
 ## Windows
@@ -42,11 +41,11 @@ The optional GNOME Wayland companion is experimental. It supports a smaller docu
 - **Cursor:** pick a cursor style and size, enable the preferred shake preset, or adjust held/reversed press behavior.
 - **Highlight / Clicks:** choose a style and tune radius, opacity and animation.
 - **Sounds:** choose a click set per button and a keyboard set from the dropdowns. Browse starts in the bundled sound directory. Sounds are off initially.
-- **Presenter:** turn on the magnifier lens for a demo, or the key display when you record or teach; **Shortcuts only** keeps typed text private.
+- **Presenter:** turn on the magnifier lens for a demo, or the key display when you record or teach; **Shortcuts only** keeps typed text private. **Every key** hides password fields that Windows recognizes, but not passwords in terminals, games and some apps.
 - **Rules:** fullscreen pause applies to games only; exclude a game it does not recognise, allow a desktop app, turn on administrator mode, or hide effects from recordings.
-- **Appearance:** change Dark/Light colors and interface zoom, pick Auto or a manual 30–360 fps effect limit under **Frame pacing**, export/import/backup, or restore defaults.
+- **Appearance:** change Dark/Light colors and interface zoom, pick Auto or a manual 30–360 fps effect limit under **Frame pacing**, export/import/backup, switch on the update notice, or restore defaults. Profiles saved in the folder Export suggests also appear in the tray menu.
 
-There is no activity/debug logging, telemetry or account. Settings and explicitly requested profile backups stay on your computer, and the cursor files the Windows app installs live in a temporary folder that it removes on exit. Profiles contain selected file paths, so inspect them before sharing. Pointer speed, acceleration and coordinates are not modified. Keyboard input is observed only while keyboard sounds or the key display are switched on: sounds only distinguish an ordinary key, Space, Enter and Backspace, and the key display keeps a label only while it is on screen.
+There is no activity/debug logging, telemetry or account. The Windows app connects to the internet only for the update notice, which is off by default, or when you press **Check for updates**. Settings and explicitly requested profile backups stay on your computer, and the cursor files the Windows app installs live in a temporary folder that it removes on exit. Profiles contain selected file paths, so inspect them before sharing. Pointer speed, acceleration and coordinates are not modified. Keyboard input is observed only while keyboard sounds or the key display are switched on: sounds only distinguish an ordinary key, Space, Enter and Backspace, and the key display keeps a label only while it is on screen.
 
 ## Source and publication
 

@@ -290,9 +290,10 @@ const layout = new Signals(); layout.addChrome = (_actor, options) => assert.equ
 layout.primaryMonitor = {x: 0, y: 0, width: 1920, height: 1080, index: 0};
 layout.getWorkAreaForMonitor = () => ({x: 0, y: 0, width: 1920, height: 1040});
 const session = new Signals();
-const Main = {layoutManager: layout, sessionMode: session};
+const Main = {layoutManager: layout, sessionMode: session, inputMethod: {content_purpose: 0}};
 const Clutter = {EVENT_PROPAGATE: 0, ModifierType: {BUTTON1_MASK: 256, BUTTON2_MASK: 512, BUTTON3_MASK: 1024},
-    EventType: {BUTTON_PRESS: 1, BUTTON_RELEASE: 2, MOTION: 3, KEY_PRESS: 4, KEY_RELEASE: 5}, EventFlags: {REPEATED: 2}, Clone,
+    EventType: {BUTTON_PRESS: 1, BUTTON_RELEASE: 2, MOTION: 3, KEY_PRESS: 4, KEY_RELEASE: 5, SCROLL: 6},
+    ScrollDirection: {UP: 0, DOWN: 1, LEFT: 2, RIGHT: 3, SMOOTH: 4}, InputContentPurpose: {NORMAL: 0, PASSWORD: 8}, EventFlags: {REPEATED: 2}, Clone,
     BoxLayout: class { constructor(properties) { Object.assign(this, properties); } },
     Orientation: {HORIZONTAL: 0, VERTICAL: 1}, ActorAlign: {FILL: 0, START: 1, CENTER: 2, END: 3}};
 const global = {stage, display, window_group: {}, get_pointer: () => [pointer.x, pointer.y, pointer.modifiers],
@@ -512,7 +513,12 @@ configText += 'HighlightIdleHideMs=0\nHighlightStyle=0\nClickStyle=0\nMiddleClic
 check(core.keyChordLabel(0x73, core.KEY_MODIFIERS.CONTROL | core.KEY_MODIFIERS.SHIFT) === 'Ctrl + Shift + S' &&
     core.keyChordLabel(0xffbe, 0) === 'F1' && core.keyChordLabel(0xff53, 0) === '→' &&
     core.keyChordLabel(0xffeb, 0) === 'Super' && core.keyChordLabel(0x71, core.KEY_MODIFIERS.ALTGR) === 'AltGr + Q' &&
-    core.keyChordLabel(1, core.KEY_MODIFIERS.MOUSE) === 'Left click', 'key labels follow the shared naming');
+    core.keyChordLabel(1, core.KEY_MODIFIERS.MOUSE) === 'Left click' &&
+    core.keyChordLabel(64, core.KEY_MODIFIERS.MOUSE | core.KEY_MODIFIERS.CONTROL) === 'Ctrl + Scroll down', 'key labels follow the shared naming');
+check(core.revealsTyping(0x61, 0) && core.revealsTyping(0x20, 0) && core.revealsTyping(0xff08, 0) && core.revealsTyping(0xffb1, 0) &&
+    core.revealsTyping(0xfe51, 0) && core.revealsTyping(0x71, core.KEY_MODIFIERS.ALTGR) && !core.revealsTyping(0x61, core.KEY_MODIFIERS.CONTROL) &&
+    !core.revealsTyping(0xff0d, 0) && !core.revealsTyping(0xff09, 0) && !core.revealsTyping(0xff51, 0) && !core.revealsTyping(0xffbe, 0) &&
+    !core.revealsTyping(0xffe1, 0) && !core.revealsTyping(1, core.KEY_MODIFIERS.MOUSE), 'only keys that type characters are hidden in password fields');
 check(core.keyDisplayWanted(0, 0x73, core.KEY_MODIFIERS.CONTROL) && !core.keyDisplayWanted(0, 0x73, 0) &&
     !core.keyDisplayWanted(0, 0x73, core.KEY_MODIFIERS.SHIFT) && core.keyDisplayWanted(0, 0xffbe, 0) &&
     !core.keyDisplayWanted(0, 0x71, core.KEY_MODIFIERS.ALTGR) && core.keyDisplayWanted(1, 0x73, 0),
@@ -595,7 +601,31 @@ configText += 'HighlightEnabled=0\nClickEffectsEnabled=0\nClickSoundsEnabled=0\n
 keyPress(0xffc2, 0); advance(100);
 check(extension._timer === 0 && extension._keyStack.visible && rowTexts().at(-1) === 'F5',
     'the key display without mouse buttons never samples the pointer');
+const scroll = (direction, state = 0) => stage.emit('captured-event', {type: () => 6, get_scroll_direction: () => direction, get_state: () => state});
+const buttonWith = (pressed, state) => stage.emit('captured-event', {type: () => pressed ? 1 : 2, get_button: () => 1,
+    get_coords: () => [pointer.x, pointer.y], get_state: () => state});
+advance(2000);
+check(!extension._keyStack.visible, 'the key display is empty before the modifier checks');
+keyPress(0xffe3, 0); buttonWith(true, 4); buttonWith(false, 4 | 256); keyRelease(0xffe3, 4);
+check(!extension._keyStack.visible, 'Ctrl held for a click is not labelled as a tapped Ctrl');
+keyPress(0xffe3, 0); scroll(0, 4); keyRelease(0xffe3, 4);
+check(!extension._keyStack.visible, 'nor is Ctrl held for scrolling, and without the mouse switch neither is labelled');
+keyPress(0xffe3, 0); keyRelease(0xffe3, 4);
+check(extension._keyStack.visible && rowTexts().at(-1) === 'Ctrl', 'a Ctrl that was only tapped still is');
 configText += 'KeyDisplayMouse=1\n'; extension.Reload();
+advance(2000); scroll(1);
+check(!extension._keyStack.visible, 'plain scrolling gets no label');
+keyPress(0xffe3, 0); scroll(4, 4); scroll(0, 4); scroll(0, 4); keyRelease(0xffe3, 4);
+check(extension._keyStack.visible && rowTexts().at(-1) === 'Ctrl|Scroll up|×2', 'scrolling with Ctrl is labelled per notch');
+configText += 'KeyDisplayMode=1\n'; extension.Reload();
+advance(2000); Main.inputMethod.content_purpose = Clutter.InputContentPurpose.PASSWORD;
+keyPress(0x61, 0, 0x61); keyPress(0xff08, 0, 0x08); keyPress(0xffb5, 0, 0x35);
+check(!extension._keyStack.visible, 'a password field that the application reports shows no typing');
+keyPress(0x76, 4, 0x16);
+check(extension._keyStack.visible && rowTexts().join() === 'Ctrl|V', 'shortcuts still show there');
+Main.inputMethod.content_purpose = 0; keyPress(0x61, 0, 0x61);
+check(rowTexts().at(-1) === 'a', 'typing shows again after the password field');
+configText += 'KeyDisplayMode=0\n'; extension.Reload();
 check(extension._timer !== 0, 'mouse buttons in the key display need the pointer sampling');
 configText += 'HighlightEnabled=1\nClickEffectsEnabled=1\nClickSoundsEnabled=1\n'; extension.Reload();
 event(true); event(false);

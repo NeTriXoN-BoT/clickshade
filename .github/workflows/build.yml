@@ -72,3 +72,28 @@ jobs:
           name: linux-x64
           path: stage/*
           if-no-files-found: error
+  # The X11 suite moves a pointer and draws overlays, here on a virtual screen.
+  # Its timing checks depend on the machine, so it runs only when started by hand.
+  linux-screen:
+    if: github.event_name == 'workflow_dispatch' && !inputs.ref
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x64
+          path: ci
+      - name: Virtual screen and compositor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb picom dbus-daemon libgtk-3-0t64 libpulse0 libpulse-mainloop-glib0 libxi6 libxtst6 libxcursor1
+      - name: On-screen X11 checks
+        run: |
+          chmod +x ci/ClickShade ci/x11_smoke
+          ci/ClickShade --version
+          Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
+          picom --backend xrender --no-fading-openclose >/dev/null 2>&1 &
+          sleep 2
+          dbus-run-session -- ci/x11_smoke --run

@@ -9,7 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {DEFAULTS, HIGHLIGHT_STYLES, CLICK_STYLES, KEY_MODIFIERS, parseIni, colorChannels, curve, breath,
     excluded, effectiveRate, nextDeadline, buttonEdges, keyCategory, keyDisplayWanted, keyChordParts,
-    modifiersFromState, isModifierKeysym, modifierBit, lensOrigin, typedText, addKeyStroke,
+    modifiersFromState, isModifierKeysym, revealsTyping, modifierBit, lensOrigin, typedText, addKeyStroke,
     BREATH_INTERVAL_US, TYPING_HOLD_US, typingHold, parseCommandLine, isGameWindow} from './core.js';
 
 const KEY_FADE_MS = 350;
@@ -454,7 +454,14 @@ export default class ClickShadeExtension extends Extension {
     _event(event) {
         try {
             const type = event.type();
-            if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.BUTTON_RELEASE) {
+            const scroll = Clutter.EventType.SCROLL !== undefined && type === Clutter.EventType.SCROLL;
+            // A modifier held for a click, a drag or the wheel is not a tap of
+            // its own, whether or not the click itself is labelled.
+            if (this._config.KeyDisplayEnabled && (scroll || type === Clutter.EventType.BUTTON_PRESS ||
+                type === Clutter.EventType.BUTTON_RELEASE) && modifiersFromState(event.get_state?.() ?? 0))
+                this._chordUsed = true;
+            if (scroll) this._scrollEvent(event);
+            else if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.BUTTON_RELEASE) {
                 const button = event.get_button();
                 const bit = button === 1 ? 1 : button === 3 ? 2 : button === 2 ? 4 : 0;
                 if (bit && type === Clutter.EventType.BUTTON_PRESS) {
@@ -507,6 +514,25 @@ export default class ClickShadeExtension extends Extension {
         });
     }
 
+    // Scrolling with a modifier held is a shortcut (Ctrl zooms). Plain
+    // scrolling gets no label, and smooth steps wait for their whole notch.
+    _scrollEvent(event) {
+        if (!this._config.KeyDisplayEnabled || !this._config.KeyDisplayMouse) return;
+        const modifiers = modifiersFromState(event.get_state?.() ?? 0);
+        const direction = event.get_scroll_direction?.();
+        const directions = Clutter.ScrollDirection ?? {};
+        const label = direction === undefined ? 0 : direction === directions.UP ? 32 : direction === directions.DOWN ? 64
+            : direction === directions.LEFT ? 128 : direction === directions.RIGHT ? 256 : 0;
+        if (modifiers && label) this._showKey(label, modifiers | KEY_MODIFIERS.MOUSE);
+    }
+
+    // Applications that use the Wayland text-input protocol say when the
+    // focused field holds a password. Others cannot be recognized.
+    _passwordField() {
+        const password = Clutter.InputContentPurpose?.PASSWORD;
+        return password !== undefined && Main.inputMethod?.content_purpose === password;
+    }
+
     _keyEvent(event, pressed, repeated) {
         const keysym = event.get_key_symbol();
         const modifiers = modifiersFromState(event.get_state?.() ?? 0);
@@ -534,6 +560,7 @@ export default class ClickShadeExtension extends Extension {
     _showKey(keysym, modifiers, unicode = 0) {
         if (!this._config.KeyDisplayEnabled || this._pauseReason(true)) return;
         if (!keyDisplayWanted(this._config.KeyDisplayMode, keysym, modifiers)) return;
+        if (revealsTyping(keysym, modifiers) && this._passwordField()) return;
         const now = GLib.get_monotonic_time();
         const shown = this._keyStack?.visible === true;
         const plain = !(modifiers & (KEY_MODIFIERS.CONTROL | KEY_MODIFIERS.ALT | KEY_MODIFIERS.SUPER | KEY_MODIFIERS.MOUSE));

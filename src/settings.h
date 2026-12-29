@@ -1,5 +1,6 @@
 #pragma once
 #include "runtime.h"
+#include <cstddef>
 #include <vector>
 
 namespace clickshade {
@@ -13,6 +14,15 @@ bool SaveSettings(const Settings& settings, std::wstring& error);
 bool SaveSettingsProfile(const std::wstring& path, const Settings& settings, std::wstring& error);
 bool LoadSettingsProfile(const std::wstring& path, Settings& settings, std::wstring& error);
 std::wstring SettingsProfileBackupPath(bool beforeImport);
+// Profiles in ClickShade's own profiles folder also appear in the tray menu.
+// The list leaves out the two backup files and is sorted by name.
+struct SavedProfile { std::wstring name, path; };
+constexpr std::size_t kMaximumListedProfiles = 20;
+// Empty when the folder does not exist and create is false.
+std::wstring SettingsProfileDirectory(bool create);
+std::vector<SavedProfile> ListProfiles(const std::wstring& directory);
+// Whether applying either of the two would give the same preferences.
+bool SameProfile(const Settings& first, const Settings& second);
 // Sound and cursor paths that lead to another computer (UNC, WebDAV, a mapped
 // network drive) or into a device namespace. Opening one signs in to that
 // computer with the user's Windows account, so the GUI lists those of an

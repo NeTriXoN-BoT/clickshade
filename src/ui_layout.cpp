@@ -423,12 +423,13 @@ void App::CreateControls() {
     toggle(KeyDisplayEnable, L"Show the keys I press on screen");
     button(KeyDisplayColor, L"Backdrop color");
     button(KeyDisplayShortcuts, L"Shortcuts only"); button(KeyDisplayAll, L"Every key");
-    toggle(KeyDisplayMouse, L"Also show mouse buttons");
+    toggle(KeyDisplayMouse, L"Also show clicks and shortcut scrolling");
     button(KeyDisplayBottom, L"Bottom center"); button(KeyDisplayTop, L"Top center");
     button(KeyDisplayBottomLeft, L"Bottom left"); button(KeyDisplayBottomRight, L"Bottom right");
     button(KeyDisplayTest, L"Show a sample");
     button(RefreshSoundLibrary, L"Refresh lists");
     button(ExportProfile, L"Export profile..."); button(BackupProfile, L"Back up current"); button(ImportProfile, L"Import profile...");
+    toggle(UpdateCheck, L"Tell me when a new version is available"); button(UpdateNow, L"Check for updates");
     button(OpenHomepage, L"Project page"); button(OpenSettingsFolder, L"Settings folder"); button(OpenCrashFolder, L"Crash reports");
     for (unsigned n = 0; n < kHotkeys.size(); ++n) {
         HWND field = Control(HotkeyFieldBase + n, L"EDIT", L"", ES_AUTOHSCROLL);
@@ -466,6 +467,7 @@ void App::CreateControls() {
     for (int id : {BrowseReleased, BrowsePressed}) button(id, L"Browse...");
     button(ClearPressed, L"Auto dark");
     toggle(Startup, L"Start with Windows"); toggle(Minimized, L"Open in the system tray");
+    ShowUpdateState();
     RefreshSounds(); SyncControls(); Layout();
 }
 
@@ -747,7 +749,8 @@ void App::Layout() {
             c.Buttons({KeyDisplayBottom, KeyDisplayTop, KeyDisplayBottomLeft, KeyDisplayBottomRight}, 2, 32);
             c.Slider(KeyDisplaySize); c.Slider(KeyDisplayDuration); c.Slider(KeyDisplayOpacity);
             c.Buttons({KeyDisplayTest}, columns == 2 ? 2 : 3, 30);
-            c.Hint(L"Shortcuts appear as keycaps on the active monitor and fade after the hold time; with Every key, typed letters join into words. Shortcuts only shows Ctrl, Alt or Win chords and function keys, so typed text never appears.");
+            c.Hint(L"Shortcuts appear as keycaps on the active monitor and fade after the hold time; with Every key, typed letters join into words. Shortcuts only shows Ctrl, Alt or Win chords and function keys, so typed text never appears. Scrolling shows while Ctrl, Alt, Shift or Win is held.");
+            c.Hint(L"Every key hides what you type in password fields that Windows recognizes. It cannot recognize passwords in terminals, games and some apps, so choose Shortcuts only before you type one there.");
             c.Hint(L"Privacy: keyboard input is observed only while this switch or keyboard sounds is on, and a key exists only while its row is on screen. Nothing is recorded. Excluded apps, fullscreen rules and the lock screen still pause it; a hidden pointer does not.");
         }, g.first, g.second);
     } else if (page == kPresenterPage + 1) {
@@ -807,19 +810,25 @@ void App::Layout() {
         }, g.first, g.second);
         card(1, L"Settings profiles and backups", [&](CardBuilder& c) {
             c.Buttons({ExportProfile, BackupProfile, ImportProfile}, columns == 2 ? 1 : 3, 32);
-            c.Hint(L"Export every preference, keep one manual backup, or import a Windows profile. Import keeps this PC's startup and administrator choices and saves the previous settings first.");
+            c.Hint(L"Export saves every preference. Profiles you leave in the folder it suggests appear in the tray menu under Profiles, so you can switch with two clicks. Import and switching keep this PC's startup, administrator and update choices.");
         });
         card(0, L"Restore defaults", [&](CardBuilder& c) {
             c.Buttons({RestoreDefaults}, columns == 2 ? 1 : 2, 34);
             c.Hint(L"Every card also has its own Reset, and each slider a small reset arrow. This button resets everything, including startup, administrator mode and tray preferences. Your sound and cursor files stay on disk.");
         });
+        g = group({{FIELD(updateCheck)}});
         card(2, L"About ClickShade", [&](CardBuilder& c) {
             c.Hint(std::wstring(L"Version ") + kClickShadeVersionW + (elevated ? L" (administrator)" : L"") + (PortableMode() ? L", portable mode" : L"") +
-                   L". Open source under the MIT license. No telemetry, no account, no network service. Crash reports are only written when something goes wrong and never leave this computer.");
-            c.Buttons({OpenHomepage, OpenSettingsFolder, OpenCrashFolder}, 3, 32);
+                   L". Open source under the MIT license. No telemetry and no account. Crash reports are only written when something goes wrong and never leave this computer.");
+            if (UpdateAvailable())
+                c.Hint(L"ClickShade " + settings.updateLatest + L" is available. You have " + kClickShadeVersionW + L".", colors.success);
+            else if (!updateStatus.empty()) c.Hint(updateStatus);
+            c.Toggle(UpdateCheck);
+            c.Hint(L"Off by default. When on, ClickShade asks GitHub once a day which version is the newest. It sends nothing about you or your settings, and it never downloads or installs anything by itself. GitHub sees your internet address, as with any website.");
+            c.Buttons({UpdateNow, OpenHomepage, OpenSettingsFolder, OpenCrashFolder}, columns == 2 ? 4 : 2, 32);
             if (crashNotice.present)
                 c.Hint(L"Recovered after an internal error: " + crashNotice.summary + (crashNotice.reportPath.empty() ? L"" : L" Report: " + crashNotice.reportPath), colors.warning);
-        });
+        }, g.first, g.second);
     } else {
         auto g = group({{FIELD(hotkeyToggleAll)}, {FIELD(hotkeyHighlight)}, {FIELD(hotkeyClicks)}, {FIELD(hotkeySounds)}, {FIELD(hotkeyKeyboardSounds)},
                         {FIELD(hotkeyMagnifier)}, {FIELD(hotkeyKeyDisplay)}, {FIELD(hotkeySettings)}, {FIELD(hotkeyRestore)}});

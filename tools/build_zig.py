@@ -188,6 +188,15 @@ def main() -> int:
                           str(ROOT / "tests" / "key_display_test.cpp"), "-o", str(key_display_test), "-luser32"],
                 cwd=ROOT, env=env)
             print(f"Built {key_display_test} (headless key-display label and policy checks).", flush=True)
+            update_test = output / "update_check_test.exe"
+            run(common + ["-municode", "-Wl,--subsystem,console", str(ROOT / "tests" / "update_check_test.cpp"),
+                          "-o", str(update_test)], cwd=ROOT, env=env)
+            print(f"Built {update_test} (headless update-notice checks, no network).", flush=True)
+            guard_test = output / "typing_guard_smoke.exe"
+            run(common + ["-municode", "-Wl,--subsystem,console", str(ROOT / "tests" / "typing_guard_smoke.cpp"),
+                          str(ROOT / "src" / "typing_guard.cpp"), "-o", str(guard_test), "-luser32", "-lole32"],
+                cwd=ROOT, env=env)
+            print(f"Built {guard_test}; run it with --run in an interactive test desktop.", flush=True)
             test_source = ROOT / "tests" / "cursor_smoke.cpp"
             engine_source = ROOT / "src" / "cursor_engine.cpp"
             if not test_source.is_file() or not engine_source.is_file():
@@ -228,6 +237,7 @@ def main() -> int:
                           str(ROOT / "src" / "runtime.cpp"),
                           str(ROOT / "src" / "cursor_engine.cpp"),
                           str(ROOT / "src" / "click_audio.cpp"),
+                          str(ROOT / "src" / "typing_guard.cpp"),
                           str(ROOT / "src" / "visual_effects.cpp"), "-o", str(runtime_test),
                           "-luser32", "-lgdi32", "-ladvapi32", "-ldwmapi", "-lwtsapi32",
                           "-lwinmm", "-lmfuuid", "-lole32", "-loleaut32"],

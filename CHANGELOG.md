@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2
+
+### Added
+
+- **Update notice** (Appearance > About ClickShade), off by default. When it is on, ClickShade asks GitHub once a day which version is the newest and shows a notification, a tray menu entry and a line in the About card if there is a newer one. **Check for updates** asks once, whether or not the notice is on. ClickShade opens the download page; it never downloads or installs anything itself. The request carries the program name and nothing about you, your settings or your version.
+- **Profiles in the tray menu.** Profiles saved in ClickShade's `profiles` folder, where Export now starts, appear under **Profiles** with a check mark on the one in use. Choosing one applies it without a dialog. The submenu also saves the current settings as a profile and opens the folder. Settings that no saved profile holds are kept in the before-import backup first.
+- The key display shows scrolling with Ctrl, Alt, Shift or Win held (**Ctrl** **Scroll up**) when **Also show clicks and shortcut scrolling** is on. That switch was called **Also show mouse buttons**. Plain scrolling gets no label.
+
+### Fixed
+
+- The key display no longer shows a lone **Ctrl**, **Shift**, **Alt** or **Win** after you held it for a click, a drag or the mouse wheel. Only a modifier that was really tapped on its own gets a label.
+
+### Privacy
+
+- With **Every key**, the key display hides typing in password fields that Windows recognizes: standard text boxes, and browsers and apps that report their password fields to Windows' accessibility interface. Every key that could reveal typed text is checked before it is shown, and it stays hidden when Windows gives no answer. Shortcuts, Enter, Tab and arrows still show. Passwords in terminals, games and apps that do not report their fields cannot be recognized, so choose **Shortcuts only** before typing one there.
+- The update notice is a choice of this PC: profiles neither carry it nor switch it on.
+
+### Linux and GNOME
+
+- The fix for lone modifiers and the labels for scrolling with a modifier, on X11 and in the GNOME companion.
+- The GNOME companion hides typing in password fields when the application reports them through the Wayland text-input protocol. On X11 password fields cannot be recognized; the Presenter page says so.
+- The update notice and the tray menu's profiles are Windows features.
+
 ## 1.1
 
 ### Fixed

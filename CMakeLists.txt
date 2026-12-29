@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ClickShade VERSION 1.1 LANGUAGES CXX)
+project(ClickShade VERSION 1.2 LANGUAGES CXX)
 option(CLICKSHADE_BUILD_TESTS "Build focused platform checks" OFF)
 if(CLICKSHADE_BUILD_TESTS)
     enable_testing()
@@ -34,7 +34,7 @@ enable_language(RC)
 add_executable(ClickShade WIN32
     src/app.cpp src/ui_layout.cpp src/ui_paint.cpp src/ui_actions.cpp src/ui_sounds.cpp
     src/runtime.cpp src/cursor_engine.cpp src/settings.cpp src/recovery.cpp src/crash_guard.cpp
-    src/visual_effects.cpp src/click_audio.cpp
+    src/visual_effects.cpp src/click_audio.cpp src/typing_guard.cpp src/update_check.cpp
     resources/app.rc)
 add_custom_command(TARGET ClickShade POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/sounds" "$<TARGET_FILE_DIR:ClickShade>/sounds"
@@ -71,7 +71,7 @@ if(CLICKSHADE_BUILD_TESTS)
     configure_clickshade_test(ClickShadeCursorTest)
     target_link_libraries(ClickShadeCursorTest PRIVATE user32 gdi32 advapi32)
     add_executable(ClickShadeRuntimeTest tests/runtime_smoke.cpp src/runtime.cpp src/cursor_engine.cpp
-        src/visual_effects.cpp src/click_audio.cpp)
+        src/visual_effects.cpp src/click_audio.cpp src/typing_guard.cpp)
     configure_clickshade_test(ClickShadeRuntimeTest)
     target_link_libraries(ClickShadeRuntimeTest PRIVATE user32 gdi32 advapi32 dwmapi wtsapi32 winmm mfuuid ole32 oleaut32)
     add_executable(ClickShadeVisualTest tests/visual_smoke.cpp src/visual_effects.cpp)
@@ -97,6 +97,12 @@ if(CLICKSHADE_BUILD_TESTS)
     configure_clickshade_test(ClickShadeKeyDisplayTest)
     target_link_libraries(ClickShadeKeyDisplayTest PRIVATE user32)
     add_test(NAME WindowsKeyDisplayLabels COMMAND ClickShadeKeyDisplayTest)
+    add_executable(ClickShadeUpdateCheckTest tests/update_check_test.cpp)
+    configure_clickshade_test(ClickShadeUpdateCheckTest)
+    add_test(NAME WindowsUpdateCheck COMMAND ClickShadeUpdateCheckTest)
+    add_executable(ClickShadeTypingGuardTest tests/typing_guard_smoke.cpp src/typing_guard.cpp)
+    configure_clickshade_test(ClickShadeTypingGuardTest)
+    target_link_libraries(ClickShadeTypingGuardTest PRIVATE user32 ole32)
     add_executable(ClickShadePointerLeadTest tests/pointer_lead_test.cpp)
     configure_clickshade_test(ClickShadePointerLeadTest)
     add_test(NAME WindowsPointerLead COMMAND ClickShadePointerLeadTest)

@@ -192,7 +192,7 @@ It is off by default.
 | Control | Choices / range |
 | --- | --- |
 | What to show | **Shortcuts only**: chords with Ctrl, Alt or Win, function keys, Esc, Print Screen and a tapped modifier. **Every key**: letters, numbers and everything else too |
-| Also show mouse buttons | Left, right, middle, back and forward presses, with held modifiers |
+| Also show clicks and shortcut scrolling | Left, right, middle, back and forward presses, with held modifiers, and scrolling while Ctrl, Alt, Shift or Win is held |
 | Position | Bottom center, top center, bottom left, bottom right of the active window's monitor, inside its work area |
 | Text size | 60–250 % |
 | Hold time | 300–6,000 ms after the last press, then a short fade |
@@ -214,7 +214,21 @@ Privacy: keyboard input is observed only while the key display or keyboard
 sounds are on, through the same Raw Input registration as the mouse. The identity
 of a key travels to the renderer only to become a keycap or a typed character,
 which exists in memory while its row is on screen and nowhere else; nothing is recorded, stored or sent.
-**Shortcuts only** never shows typed text. The key display keeps working whenever
+**Shortcuts only** never shows typed text.
+
+**Every key** hides typing in password fields. Before a key that could reveal typed
+text is shown, ClickShade asks Windows whether the focused field is a password
+field; if it is, or if Windows gives no answer, the key is dropped. Shortcuts,
+Enter, Tab and arrows still show. Standard Windows text boxes, the common browsers
+and most modern apps answer this question. Terminals (`ssh`, `sudo`), games and
+apps that draw their own text boxes do not say that a field holds a password, so
+choose **Shortcuts only** before you type one there. Browsers do a little extra
+work while they answer, as they do for a screen reader; this ends with **Every
+key**. On Linux, only the GNOME companion can recognize password fields, and only
+where the application reports them.
+
+A modifier that you hold for a click, a drag or the mouse wheel belongs to that
+action and gets no label of its own. The key display keeps working whenever
 an application hides the pointer, for typing, a video or a game alike; excluded
 apps, the fullscreen-game and confined-pointer rules and the lock screen still
 pause it.
@@ -275,7 +289,7 @@ A higher limit costs more work while effects are active; it does not alter your 
 
 ## Background, restoration, and removal
 
-Close/minimize keeps the Windows application in the tray. Only one copy runs per desktop session: launching another, from any folder or version, brings the existing settings window to the front instead, also when the running copy is elevated. The tray icon's tooltip shows whether effects are enabled or paused; a click opens settings and a right click opens the menu, which offers master/highlight/click/sound/keyboard/magnifier/key display toggles, restoration, and Quit. The icon comes back by itself after Explorer restarts.
+Close/minimize keeps the Windows application in the tray. Only one copy runs per desktop session: launching another, from any folder or version, brings the existing settings window to the front instead, also when the running copy is elevated. The tray icon's tooltip shows whether effects are enabled or paused; a click opens settings and a right click opens the menu, which offers master/highlight/click/sound/keyboard/magnifier/key display toggles, your saved profiles, restoration, and Quit. The icon comes back by itself after Explorer restarts.
 
 On Windows, the **Shortcuts** page configures nine actions: toggle all effects, highlight, clicks, click sounds, keyboard sounds, the magnifier or the key display; show settings; and restore/pause. Linux puts the same actions under **Appearance → Keyboard shortcuts**. A blank field disables that shortcut. Windows supports recording a chord as well as typed entry; Linux X11 uses typed chords with Apply/Clear. Conflicts are reported without replacing a working binding. Global Wayland shortcuts are not implemented.
 
@@ -306,6 +320,29 @@ shortcuts before applying anything. It saves the previous preferences to a
 separate, single pre-import backup, so repeated imports do not create an unlimited
 history. Use Import again to restore either backup.
 
+On Windows, Export starts in ClickShade's own `profiles` folder. Profiles you keep
+there appear in the tray menu under **Profiles**, sorted by name (at most 20), with
+a check mark on the one that matches your current settings. Choosing one applies it
+without a dialog, unless it uses files on another computer. If your current
+settings are not saved in any of these profiles, they replace the before-import
+backup first, so nothing is lost. The submenu also saves the current settings as a
+profile and opens the folder, where you can rename or delete the files.
+
+## Update notice
+
+**Appearance → About ClickShade → Tell me when a new version is available** is off
+by default and only exists on Windows. When it is on, ClickShade asks
+`api.github.com` for the latest ClickShade release at most once a day. If it is
+newer, you get one notification for that version, an entry at the top of the tray
+menu and a line in the About card; all three lead to the download page. Windows
+does not show the notification while Do not disturb is on.
+**Check for updates** asks once, whether or not the notice is on.
+
+ClickShade never downloads or installs an update itself. The request contains the
+program name and no version, settings, identifier or cookie. As with any website,
+GitHub sees your internet address. The setting belongs to this PC: profiles
+neither contain it nor change it.
+
 On Windows, Import also checks the profile's cursor and sound paths. If any point
 to another computer or a device (a network share such as `\\server\share`, WebDAV
 such as `\\host@SSL\...`, a mapped network drive, `\\?\UNC\`, `\\.\` or `\??\`),
@@ -321,7 +358,7 @@ to be selected again on another computer and may contain account or directory
 names, so inspect a profile before sharing it publicly. The repository and release
 packages contain no private settings profiles.
 
-Import retains the current computer's actual startup-registration choice. Shortcut
+Import retains the current computer's actual startup-registration, administrator-mode and update-notice choices. Shortcut
 conflicts and persistence failures are reported, and the working settings are
 retained or rolled back. Cancelling the dialog leaves the current setup intact.
 Backups are user-directed settings files, never activity/debug logs.

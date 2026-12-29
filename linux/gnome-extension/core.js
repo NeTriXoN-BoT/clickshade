@@ -80,9 +80,23 @@ export function keyDisplayWanted(mode, keysym, modifiers) {
     return keysym === 0xff1b || keysym === 0xff61 || isModifierKeysym(keysym);
 }
 
+// Whether a key could give away typed text. In a password field only the others
+// are shown: shortcuts, Enter, Tab, arrows and so on. Backspace edits the typed
+// row, so it counts as typing.
+export function revealsTyping(keysym, modifiers) {
+    if (modifiers & KEY_MODIFIERS.MOUSE) return false;
+    if (!(modifiers & KEY_MODIFIERS.ALTGR) &&
+        (modifiers & (KEY_MODIFIERS.CONTROL | KEY_MODIFIERS.ALT | KEY_MODIFIERS.SUPER))) return false;
+    if (keysym === 0xff08) return true;
+    if (keysym >= 0xffaa && keysym <= 0xffb9) return true; // Keypad digits and signs.
+    return !(keysym >= 0xfe00 && keysym <= 0xfe0f) && !(keysym >= 0xff00 && keysym <= 0xffff) &&
+        !(keysym >= 0x10080001 && keysym <= 0x1008ffff);
+}
+
 export function keyName(keysym, modifiers = 0) {
     if (modifiers & KEY_MODIFIERS.MOUSE)
-        return {1: 'Left click', 2: 'Right click', 4: 'Middle click', 8: 'Back button', 16: 'Forward button'}[keysym] ?? 'Mouse';
+        return {1: 'Left click', 2: 'Right click', 4: 'Middle click', 8: 'Back button', 16: 'Forward button',
+            32: 'Scroll up', 64: 'Scroll down', 128: 'Scroll left', 256: 'Scroll right'}[keysym] ?? 'Mouse';
     if (keysym >= 0xffbe && keysym <= 0xffe0) return `F${keysym - 0xffbe + 1}`;
     if (keysym >= 0xffb0 && keysym <= 0xffb9) return `Num ${keysym - 0xffb0}`;
     const bit = modifierBit(keysym);

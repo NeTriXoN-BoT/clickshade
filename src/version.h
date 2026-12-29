@@ -4,8 +4,8 @@
 // reports and the --version output. The Linux build (linux/app.cpp) reads it
 // directly. The resource script, manifest, CMake and the release packager
 // carry the same number; change them together.
-#define CLICKSHADE_VERSION "1.1"
-#define CLICKSHADE_VERSION_W L"1.1"
+#define CLICKSHADE_VERSION "1.2"
+#define CLICKSHADE_VERSION_W L"1.2"
 
 namespace clickshade {
 inline constexpr char kClickShadeVersion[] = CLICKSHADE_VERSION;

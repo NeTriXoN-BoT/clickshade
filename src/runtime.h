@@ -111,6 +111,10 @@ struct Settings {
     std::wstring hotkeyRestore = L"Ctrl+Alt+F10";
     std::wstring hotkeyKeyboardSounds;
     std::wstring hotkeyMagnifier, hotkeyKeyDisplay;
+    // The update notice belongs to this PC: profiles neither carry nor change it.
+    bool updateCheck = false; // Ask GitHub once a day whether a newer release exists.
+    unsigned updateCheckedAt = 0; // Unix time of the last answer.
+    std::wstring updateLatest; // Newest version seen, when it is newer than this one.
 };
 
 // Click-style / highlight-style identifiers shared by the GUI and renderer.

@@ -11,6 +11,7 @@
 #include "ui_scale.h"
 #include "hotkeys.h"
 #include "crash_guard.h"
+#include "update_check.h"
 #include "version.h"
 #include <commctrl.h>
 #include <algorithm>
@@ -32,10 +33,14 @@ constexpr UINT kTrayMessage = WM_APP + 11;
 constexpr UINT kShowSettings = WM_APP + 12;
 constexpr UINT kRestoreAndPause = WM_APP + 13;
 constexpr UINT kQuitRequest = WM_APP + 14;
+constexpr UINT kUpdateAnswer = WM_APP + 15;
 constexpr int kHotkeyBase = 1;
 constexpr UINT_PTR kSaveTimer = 19;
 constexpr UINT_PTR kSpectrumTimer = 20;
 constexpr UINT_PTR kHealthyTimer = 21;
+constexpr UINT_PTR kUpdateTimer = 22;
+constexpr UINT kUpdateFirstMs = 45000;       // After start or switching the notice on.
+constexpr UINT kUpdateRepeatMs = 30 * 60000; // Then look whether a day has passed.
 constexpr int kValueOffset = 1000;   // Slider id + offset = its numeric edit box.
 constexpr int kResetOffset = 2000;   // Slider id + offset = its reset button.
 constexpr int kCardResetBase = 700;  // Pool of per-card Reset buttons.
@@ -140,6 +145,7 @@ enum Id {
     ThemeMint, ThemeBlue, ThemeRose, ThemeLight, ThemeBackground, ThemeAccent, ThemeDarkMode, ThemeLightMode,
     UiScale, UiScaleAuto, AnimatedAccent, PresetSubtle, PresetPresenter, PresetBold, RestoreDefaults,
     ExportProfile, BackupProfile, ImportProfile, OpenSettingsFolder, OpenCrashFolder, OpenHomepage,
+    UpdateCheck, UpdateNow,
     TrailEnable, TrailDots, TrailRings, TrailSparkles, TrailComet, TrailFineSparkle,
     TrailRadius, TrailOpacity, TrailDuration, TrailColor,
     Allowed, ApplyAllowed, AllowBrowse, ClearAllowed,
@@ -155,8 +161,12 @@ enum Id {
     KeyDisplaySize, KeyDisplayDuration, KeyDisplayOpacity, KeyDisplayTest,
     HotkeyFieldBase = 500, HotkeyRecordBase = 520, HotkeyClearBase = 540, HotkeyApply = 560,
     TrayOpen = 300, TrayEnable, TrayRestore, TrayQuit, TrayHighlight, TrayClicks, TraySounds, TrayKeyboard,
-    TrayMagnifier, TrayKeyDisplay,
+    TrayMagnifier, TrayKeyDisplay, TrayUpdate, TrayProfileSave, TrayProfileFolder,
+    TrayProfileBase = 600, // One per listed profile (kMaximumListedProfiles).
 };
+
+static_assert(KeyDisplayTest < TrayOpen && TrayProfileBase + static_cast<int>(kMaximumListedProfiles) <= kCardResetBase,
+              "control and menu identifiers must not overlap");
 
 struct PageSpec { int id; const wchar_t* label; const wchar_t* title; const wchar_t* subtitle; };
 constexpr std::array<PageSpec, 8> kPages{{
@@ -221,7 +231,7 @@ constexpr std::array<SliderSpec, 27> kSliders{{
 }};
 
 struct ToggleSpec { int id; bool Settings::* member; };
-constexpr std::array<ToggleSpec, 25> kToggles{{
+constexpr std::array<ToggleSpec, 26> kToggles{{
     {Enable, &Settings::enabled}, {DarkCursor, &Settings::darkCursorEnabled},
     {CursorReverse, &Settings::cursorReverse}, {CursorHold, &Settings::cursorHold},
     {PauseFullscreen, &Settings::pauseFullscreen}, {PauseConfined, &Settings::pauseConfinedCursor},
@@ -234,7 +244,7 @@ constexpr std::array<ToggleSpec, 25> kToggles{{
     {MagnifierEnable, &Settings::magnifierEnabled}, {KeyDisplayEnable, &Settings::keyDisplayEnabled},
     {KeyDisplayMouse, &Settings::keyDisplayMouse}, {MagnifierFrame, &Settings::magnifierFrame},
     {CursorShadow, &Settings::cursorShadow}, {CursorColorsEnable, &Settings::cursorColors},
-    {AnimatedAccent, &Settings::uiAnimatedAccent}, {Startup, &Settings::startWithWindows},
+    {AnimatedAccent, &Settings::uiAnimatedAccent}, {UpdateCheck, &Settings::updateCheck}, {Startup, &Settings::startWithWindows},
 }};
 
 struct SoundSpec { int field, preset, browse, test, clear; unsigned mask; const wchar_t* label; const wchar_t* token; std::wstring Settings::* member; };
@@ -301,6 +311,9 @@ struct App {
     std::wstring startupError;
     std::wstring compatibilityNote;
     CrashNotice crashNotice;
+    UpdateChecker updates;
+    bool updateAsked = false; // The user pressed the button and waits for the answer.
+    std::wstring updateStatus;
     std::vector<SoundChoice> soundChoices;
     std::vector<KeyboardSetChoice> keyboardSets;
     std::vector<PaintText> paintTexts;
@@ -399,10 +412,17 @@ struct App {
     void RestoreAndPause();
     std::wstring PickProfile(bool save);
     void ExportSettingsProfile(bool backup);
-    bool ApplyImportedSettings(Settings candidate, std::wstring& error);
+    bool ApplyImportedSettings(Settings candidate, std::wstring& error, bool backup = true);
+    int ConfirmProfilePaths(Settings& candidate, const std::wstring& question, bool alwaysAsk);
+    void SwitchProfile(const SavedProfile& profile);
     void ImportSettingsProfile();
     void ResetAllSettings();
     void Exit();
+    bool UpdateAvailable() const;
+    void CheckForUpdate(bool asked);
+    void UpdateTimer();
+    void ReadUpdateAnswer();
+    void ShowUpdateState();
     void UnregisterShortcuts();
     bool RegisterShortcuts(const Settings& source, std::wstring& error);
     void SetupShortcuts();

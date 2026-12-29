@@ -291,6 +291,36 @@ void Run() {
     Check(fields.size()==4&&fields[0].member==&Settings::releasedCursorPath&&fields[1].member==&Settings::leftSoundPath&&
           fields[2].member==&Settings::middleSoundPath&&fields[3].member==&Settings::keyboardSoundPath,
           "the import confirmation lists exactly the remote path fields, in order");
+    {
+        // The tray menu's list: names only, sorted, without the backup files.
+        const auto folder=fixture.Path(L"profiles");
+        Require(CreateDirectoryW(folder.c_str(),nullptr)!=FALSE,"a profiles folder can be prepared");
+        const wchar_t* names[]{L"Stream 10.ini",L"stream 2.ini",L"Office & home.INI",L"before-import.ini",L"Settings-Backup.ini",L"notes.txt",L"old.ini.bak",L"x.initial"};
+        for(const wchar_t* name:names) Write(folder+L"\\"+name,"x",1);
+        CreateDirectoryW((folder+L"\\folder.ini").c_str(),nullptr);
+        const auto listed=clickshade::ListProfiles(folder);
+        Check(listed.size()==3&&listed[0].name==L"Office & home"&&listed[1].name==L"stream 2"&&listed[2].name==L"Stream 10"&&
+              listed[1].path==folder+L"\\stream 2.ini","the tray lists profiles by name and skips backups, folders and other files");
+        for(int n=0;n<30;++n) Write(folder+L"\\many "+std::to_wstring(n)+L".ini","x",1);
+        Check(clickshade::ListProfiles(folder).size()==clickshade::kMaximumListedProfiles,"the tray list stays bounded");
+        Check(clickshade::ListProfiles(L"").empty()&&clickshade::ListProfiles(folder+L"\\missing").empty(),"a missing profiles folder gives an empty list");
+        for(const auto& item:clickshade::ListProfiles(folder)) DeleteFileW(item.path.c_str());
+        for(int n=0;n<30;++n) DeleteFileW((folder+L"\\many "+std::to_wstring(n)+L".ini").c_str());
+        for(const wchar_t* name:names) DeleteFileW((folder+L"\\"+name).c_str());
+        RemoveDirectoryW((folder+L"\\folder.ini").c_str()); RemoveDirectoryW(folder.c_str());
+    }
+    {
+        Settings here=original, there=original;
+        there.enabled=!here.enabled; there.startWithWindows=!here.startWithWindows; there.runAsAdministrator=!here.runAsAdministrator;
+        there.updateCheck=!here.updateCheck; there.updateLatest=L"9.9"; there.updateCheckedAt=5;
+        Check(clickshade::SameProfile(here,there),"pausing and choices that belong to this PC do not make another profile");
+        there.clickRadius=here.clickRadius-1;
+        Check(!clickshade::SameProfile(here,there),"any other preference does");
+        Settings notice=original; notice.updateCheck=true; notice.updateCheckedAt=1800000000u; notice.updateLatest=L"1.3";
+        Require(SaveSettingsProfile(second,notice,error)&&LoadSettingsProfile(second,imported,error),"a profile saves while the update notice is on");
+        Check(Wide(Read(second)).find(L"Update")==std::wstring::npos&&!imported.updateCheck&&imported.updateLatest.empty(),
+              "a shared profile neither carries the update notice nor can switch it on");
+    }
     Check(!clickshade::ExecutableLocationProtected(),
           "a test build folder is not a protected location for the elevated startup task");
     Check(IsStartupEnabled()==startup,"the entire profile test leaves startup registration untouched");

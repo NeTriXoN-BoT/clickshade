@@ -52,7 +52,7 @@ program as your ordinary desktop user, not through sudo.
 | Optional Dots, Rings, Sparkles, Comet and Fine sparkle trails | Supported, bounded to 32 stamps; off by default | Not implemented |
 | Shake to find the pointer | Optional Plasma-style or macOS-inspired enlargement of cached native cursor pixels | Not implemented; use a compositor-provided locator |
 | Magnifier lens (zoom, size, shape, frame color or no frame) | A lens beside the pointer with the current cursor drawn in, read from the screen when the pointer moves and about 30 times a second at rest; needs a 24/32-bit display | A square lens beside the pointer cloned from the window layer; the Shell's own chrome is not part of it |
-| Key display (shortcuts only or every key, mouse buttons, position, size, hold time, colors) | Raw key presses and releases are subscribed only while the option is on; keycaps and typed words exist only while shown | Shell captured key events become St keycaps; same rules |
+| Key display (shortcuts only or every key, clicks and shortcut scrolling, position, size, hold time, colors) | Raw key presses and releases are subscribed only while the option is on; keycaps and typed words exist only while shown | Shell captured key events become St keycaps; same rules |
 | Animation rate | Auto adapts effect work within the monitor limit; manual 30–360 FPS | Auto follows compositor sampling; manual 30–360 Hz sampling cap |
 | Global shortcuts | Configurable X11 passive grabs | Not implemented |
 | Current pointer dark while pressed / brief flash | Temporary software inversion; system artwork is not permanently changed | Unavailable |
@@ -234,7 +234,10 @@ Backspace edits that row. A typed row wider than the screen keeps its newest
 characters behind an ellipsis, and the rows are measured again when the key display
 appears on a monitor of a different width, so they always fit. A shortcut repeated within a second adds a count, up to
 three rows stack towards the screen edge, and each fades on its own after the hold
-time. Rows live only while they are on screen; nothing is recorded. Unlike the other effects it keeps working
+time. Scrolling is labelled only while a modifier is held, and a modifier held for
+a click or the wheel gets no label of its own. X11 does not tell ClickShade which
+field holds a password, so choose **Shortcuts only** before you type one; the GNOME
+companion hides typing where the application reports a password field. Rows live only while they are on screen; nothing is recorded. Unlike the other effects it keeps working
 while an application shows a fully transparent cursor, because editors do that
 while you type; excluded applications, fullscreen games and the lock screen
 still pause it. On GNOME Wayland the companion extension provides both tools with the

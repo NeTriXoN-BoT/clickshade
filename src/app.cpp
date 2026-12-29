@@ -224,6 +224,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         case WM_TIMER:
             if (wparam == kSaveTimer) { app->FlushSettings(); return 0; }
             if (wparam == kSpectrumTimer) { app->TickSpectrum(); return 0; }
+            if (wparam == kUpdateTimer) { app->UpdateTimer(); return 0; }
             if (wparam == kHealthyTimer) { KillTimer(window, kHealthyTimer); ResetRestartGeneration(); return 0; }
             break;
         case WM_PAINT: {
@@ -287,12 +288,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         case kShowSettings: app->Show(); return 0;
         case kRestoreAndPause: app->RestoreAndPause(); return 0;
         case kQuitRequest: app->Exit(); return 0;
+        case kUpdateAnswer: app->ReadUpdateAnswer(); return 0;
         case kTrayMessage:
             // Version 4 icons report a click both as the raw button message and
             // as NIN_SELECT or WM_CONTEXTMENU; only the latter (which also cover
             // the keyboard) act, so one click opens one window or menu.
             if (LOWORD(lparam) == NIN_SELECT || LOWORD(lparam) == NIN_KEYSELECT) app->Show();
             else if (LOWORD(lparam) == WM_CONTEXTMENU) app->TrayMenu();
+            else if (LOWORD(lparam) == NIN_BALLOONUSERCLICK && app->UpdateAvailable()) app->Command(TrayUpdate);
             return 0;
         case WM_CLOSE: app->CancelShortcutCapture(); app->FlushSettings(); ShowWindow(window, SW_HIDE); app->StopSpectrum(); return 0;
         case WM_QUERYENDSESSION: return TRUE;
@@ -485,6 +488,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     app.StartEngine();
     app.Layout();
     SetTimer(window, kHealthyTimer, 90000, nullptr);
+    if (app.settings.updateCheck) SetTimer(window, kUpdateTimer, kUpdateFirstMs, nullptr);
     if ((!arguments.tray && !app.settings.startMinimized) || !app.started || app.crashNotice.present) {
         ShowWindow(window, SW_SHOWNORMAL); UpdateWindow(window);
         app.StartSpectrum();

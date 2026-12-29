@@ -10,6 +10,10 @@
 
 namespace clickshade {
 
+// Scrolling, as mouse labels (always with kModMouse). The values only have to
+// differ from the VK_*BUTTON codes.
+enum WheelLabel : unsigned { kWheelUp = 0x0a, kWheelDown, kWheelLeft, kWheelRight };
+
 inline bool IsModifierKey(unsigned virtualKey) noexcept {
     switch (virtualKey) {
     case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
@@ -45,6 +49,66 @@ inline bool KeyDisplayWanted(int mode, unsigned virtualKey, unsigned modifiers) 
     return virtualKey == VK_ESCAPE || virtualKey == VK_SNAPSHOT || IsModifierKey(virtualKey);
 }
 
+// Whether a key's label or character could give away typed text. In a password
+// field only the others are shown: shortcuts, Enter, Tab, arrows and so on.
+// Backspace counts as typing, because it edits the typed row.
+inline bool RevealsTyping(unsigned virtualKey, unsigned modifiers) noexcept {
+    if (modifiers & kModMouse) return false;
+    // Ctrl+Alt types the same characters as AltGr.
+    const bool altGr = (modifiers & kModAltGr) || ((modifiers & kModControl) && (modifiers & kModAlt));
+    if (!altGr) {
+        if (modifiers & (kModControl | kModWin)) return false;
+        // Alt with keypad digits enters a character by its number.
+        if (modifiers & kModAlt) return virtualKey >= VK_NUMPAD0 && virtualKey <= VK_NUMPAD9;
+    }
+    if (IsModifierKey(virtualKey) || (virtualKey >= VK_F1 && virtualKey <= VK_F24) ||
+        (virtualKey >= VK_BROWSER_BACK && virtualKey <= VK_LAUNCH_APP2)) return false;
+    switch (virtualKey) {
+    case VK_RETURN: case VK_TAB: case VK_ESCAPE: case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+    case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT: case VK_INSERT: case VK_DELETE: case VK_SNAPSHOT:
+    case VK_SCROLL: case VK_PAUSE: case VK_NUMLOCK: case VK_CAPITAL: case VK_APPS: case VK_SLEEP:
+        return false;
+    default: return true;
+    }
+}
+
+// Follows the held modifiers, to label one that was tapped on its own (Win
+// opens Start, Alt focuses menus). A modifier held for another key, a click or
+// the wheel was part of that action and gets no label of its own.
+class ModifierTap {
+public:
+    void Pressed(unsigned bits) noexcept { seen_ |= bits; }
+    void Used() noexcept { used_ = true; }
+    void Reset() noexcept { seen_ = 0; used_ = false; }
+    // Call once the last modifier is up: the modifiers of the tap, or 0.
+    unsigned Released() noexcept {
+        const unsigned tapped = used_ ? 0u : seen_;
+        Reset();
+        return tapped;
+    }
+
+private:
+    unsigned seen_ = 0; // Every modifier held at some point since all were up.
+    bool used_ = false;
+};
+
+// Turns wheel movement into whole notches. High-resolution wheels report
+// fractions; a change of direction starts over.
+class WheelNotches {
+public:
+    int Add(int delta) noexcept {
+        if ((delta > 0) != (rest_ > 0)) rest_ = 0;
+        rest_ += delta;
+        const int notches = rest_ / WHEEL_DELTA;
+        rest_ -= notches * WHEEL_DELTA;
+        return notches;
+    }
+    void Reset() noexcept { rest_ = 0; }
+
+private:
+    int rest_ = 0;
+};
+
 // A short label for one key. Letters and symbols come from the given keyboard
 // layout; named keys use fixed names so labels look the same on every layout.
 inline std::wstring KeyName(unsigned virtualKey, unsigned scanCode, bool extended, unsigned modifiers, HKL layout) {
@@ -55,6 +119,10 @@ inline std::wstring KeyName(unsigned virtualKey, unsigned scanCode, bool extende
         case VK_MBUTTON: return L"Middle click";
         case VK_XBUTTON1: return L"Back button";
         case VK_XBUTTON2: return L"Forward button";
+        case kWheelUp: return L"Scroll up";
+        case kWheelDown: return L"Scroll down";
+        case kWheelLeft: return L"Scroll left";
+        case kWheelRight: return L"Scroll right";
         default: return L"Mouse";
         }
     }

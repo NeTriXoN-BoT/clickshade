@@ -109,7 +109,10 @@ std::string KeyName(KeySym symbol, unsigned modifiers) {
     if (modifiers & kModMouse) {
         switch (symbol) {
         case 1: return "Left click"; case 2: return "Right click"; case 4: return "Middle click";
-        case 8: return "Back button"; case 16: return "Forward button"; default: return "Mouse";
+        case 8: return "Back button"; case 16: return "Forward button";
+        // X11 reports the wheel as buttons 4 to 7; see RawButton.
+        case 32: return "Scroll up"; case 64: return "Scroll down";
+        case 128: return "Scroll left"; case 256: return "Scroll right"; default: return "Mouse";
         }
     }
     if (symbol >= XK_F1 && symbol <= XK_F35) return "F" + std::to_string(symbol - XK_F1 + 1);
@@ -1378,6 +1381,19 @@ void X11Engine::PaintLens(TimePoint now) {
     nextLensFrame_ = now + kLensInterval;
 }
 void X11Engine::RawButton(int device, unsigned button, bool down) {
+    // A modifier held for a click, a drag or the wheel is not a tap of its
+    // own, whether or not the click itself is labelled.
+    const unsigned modifiers = settings_.keyDisplayEnabled ? CurrentModifiers() : 0;
+    if (modifiers) modifierChordUsed_ = true;
+    if (button >= 4 && button <= 7) {
+        // Scrolling with a modifier held is a shortcut (Ctrl zooms); plain
+        // scrolling gets no label.
+        if (down && modifiers && settings_.keyDisplayMouse) {
+            UpdateForeground();
+            ShowKey(static_cast<KeySym>(1u << (button + 1)), modifiers | kModMouse, {});
+        }
+        return;
+    }
     const unsigned bit = ButtonBit(button);
     if (!bit) return;
     if (down) UpdateForeground();
@@ -1396,11 +1412,8 @@ void X11Engine::RawButton(int device, unsigned button, bool down) {
             (bit == 4 && settings_.middleClickEnabled);
         if (settings_.clickEffectsEnabled && wanted) AddParticle(bit);
     }
-    if (down && !(before & bit) && settings_.keyDisplayEnabled && settings_.keyDisplayMouse) {
-        const unsigned modifiers = CurrentModifiers();
-        if (modifiers) modifierChordUsed_ = true;
+    if (down && !(before & bit) && settings_.keyDisplayEnabled && settings_.keyDisplayMouse)
         ShowKey(static_cast<KeySym>(bit), modifiers | kModMouse, {});
-    }
     ApplyPolicy();
 }
 bool X11Engine::SelectInput() {
@@ -1442,7 +1455,7 @@ void X11Engine::RawKey(const XIRawEvent* raw, bool pressed) {
         // A modifier tapped on its own is itself the label (Super opens the
         // overview); it shows once every modifier is up again.
         if (modifier && !CurrentModifiers()) {
-            if (!modifierChordUsed_ && chordModifiers_) {
+            if (!modifierChordUsed_ && !held_ && chordModifiers_) {
                 if (chordModifiers_ & kModAltGr) ShowKey(XK_ISO_Level3_Shift, kModAltGr);
                 else ShowKey(symbol, chordModifiers_ & ~ModifierBitOf(symbol));
             }

@@ -277,6 +277,32 @@ int main(int argc, char** argv) {
     XDefineCursor(display, window, original); XFlush(display);
     Check(Until([&] { return !engine->Status().pausedByRule; }), "restoring a visible application cursor resumes effects");
 
+    // Key display: a modifier used with the mouse is not a tap of its own.
+    {
+        Settings keys = settings;
+        keys.keyDisplayEnabled = true; keys.keyDisplayMode = 0; keys.keyDisplayMouse = false; keys.keyDisplayDurationMs = 300;
+        engine->Update(keys); WaitMs(150);
+        const KeyCode control = XKeysymToKeycode(display, XK_Control_L);
+        const auto hold = [&](bool down) { XTestFakeKeyEvent(display, control, down ? True : False, CurrentTime); XFlush(display); WaitMs(40); };
+        const auto press = [&](unsigned button) { Button(button, true); WaitMs(20); Button(button, false); WaitMs(20); };
+        const auto shown = [] { return Overlay("ClickShade key display") != None; };
+        hold(true); hold(false);
+        Check(Until(shown), "a tapped Ctrl is labelled");
+        Check(Until([&] { return !shown(); }, 3000), "its row fades");
+        hold(true); press(1); hold(false); WaitMs(200);
+        Check(!shown(), "Ctrl held for a click is not labelled as a tap");
+        hold(true); press(4); hold(false); WaitMs(200);
+        Check(!shown(), "nor is Ctrl held for scrolling");
+        keys.keyDisplayMouse = true; engine->Update(keys); WaitMs(150);
+        press(4); WaitMs(200);
+        Check(!shown(), "plain scrolling gets no label");
+        hold(true); press(4);
+        Check(Until(shown), "scrolling with Ctrl is labelled when the mouse switch is on");
+        hold(false);
+        engine->Update(settings);
+        Check(Until([&] { return !shown(); }), "switching the key display off hides it");
+    }
+
     // Typing hold: editors hide the pointer as you type. Keys are observed
     // here for keyboard sounds; no sound set is selected.
     settings.magnifierEnabled = true; settings.keyboardSoundsEnabled = true; settings.keyboardSoundPath.clear();

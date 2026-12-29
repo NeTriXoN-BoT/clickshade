@@ -66,7 +66,7 @@ GNOME Wayland needs the bundled experimental Shell extension. Other Wayland comp
 <details>
 <summary><strong>Updating, portable settings and checksums</strong></summary>
 
-To update, quit ClickShade and extract the new release over your existing folder, or into a new one. Your settings carry over. If you move the app, enable **Start with Windows** again from its new location. GNOME users should reinstall the bundled extension after updating and log out and back in.
+To hear about new versions, switch on **Tell me when a new version is available** under **Appearance**. To update, quit ClickShade and extract the new release over your existing folder, or into a new one. Your settings carry over. If you move the app, enable **Start with Windows** again from its new location. GNOME users should reinstall the bundled extension after updating and log out and back in.
 
 To keep Windows settings beside the app, create an empty file named `ClickShade.portable` next to `ClickShade.exe`. The app then stores `settings.ini`, `profiles` and `crash-reports` there. Keep those files when updating.
 
@@ -83,7 +83,7 @@ To keep Windows settings beside the app, create an empty file named `ClickShade.
 | **Present with clarity** | Enlarge details with a live magnifier and show shortcuts or typed keys on screen. Include effects in recordings or hide them from capture on Windows. |
 | **Add sound feedback** | Pick from eleven mouse sound sets and five keyboard sets, with separate controls and volume. Sounds are off by default. |
 | **Fit your workflow** | Pause in fullscreen games, exclude individual apps, and control effects from the tray or configurable shortcuts. |
-| **Keep your own style** | Use dark or light settings, adjust colors and interface zoom, and save profiles with backup and import. |
+| **Keep your own style** | Use dark or light settings, adjust colors and interface zoom, and save profiles that you can switch from the tray. |
 
 Windows provides the full feature set. See [platform support](#platform-support) for Linux and experimental GNOME Wayland differences.
 
@@ -102,13 +102,13 @@ Windows provides the full feature set. See [platform support](#platform-support)
 | Click sounds | Eleven original sets including the classic mouse click, each dropdown listing only the files made for that button, or any WAV, MP3, FLAC, M4A or AAC file. |
 | Keyboard sounds | A separate switch, volume and shortcut. Five sets, from classic typing to a typewriter, with shuffled key variants plus space, enter and backspace. |
 | Magnifier | A live lens that follows the pointer, round or rounded square, centered on the pointer or beside it, 1.25× to 8×. Your own highlights and click effects stay out of it. |
-| Key display | The keys you press, shown as keycaps on rounded panels in the style of the Mac keystroke visualizers: shortcuts only (Ctrl, Alt or Win chords and function keys) or every key, with typed letters joined into words. Optional mouse buttons, four positions, size, hold time and colors. A row lives only while it is on screen. |
+| Key display | The keys you press, shown as keycaps on rounded panels in the style of the Mac keystroke visualizers: shortcuts only (Ctrl, Alt or Win chords and function keys) or every key, with typed letters joined into words. Optional clicks and shortcut scrolling, four positions, size, hold time and colors. Typing is hidden in password fields that Windows recognizes. A row lives only while it is on screen. |
 | Smart pause | Pauses in fullscreen games, when a game confines the pointer and on the lock screen; browsers, video players and presentations keep their effects in fullscreen. Pointer effects and click sounds hide while an app hides the pointer, and the key display and typing sounds keep going. Exclude any executable, or allow-list the desktop tools that should keep working. |
 | Administrator mode | Optional. Keeps effects, shortcuts and held-button tracking working over Task Manager, installers and other elevated windows. It starts with Windows without a prompt when ClickShade was copied or extracted into a protected folder such as Program Files. |
 | Recordings | Effects show up in OBS, ShareX, the Snipping Tool and similar tools. One switch keeps them off recordings instead. |
 | Crash recovery | If ClickShade crashes, it restores your cursors first, writes a report to the settings folder, and comes back with a note. After three restarts in a row it stops and tells you instead. |
 | Settings window | A sidebar, compact cards, a reset on every card and every slider, dark and light palettes, extra zoom, and an animated spectrum line you can turn off. |
-| Everyday controls | Nine global shortcuts, tray menu, optional start with Windows, settings profiles with backup and import, and a full defaults reset. |
+| Everyday controls | Nine global shortcuts, tray menu, optional start with Windows, settings profiles you can switch from the tray, with backup and import, an optional update notice, and a full defaults reset. |
 
 </details>
 
@@ -157,9 +157,9 @@ The window has eight pages. Every setting saves as you change it, and every card
 | Highlight | Highlight style and tuning, breathing, idle hide, trails, three one-click presets. |
 | Clicks | Per-button switches and colors, click style, radius, duration, opacity, width, easing. |
 | Sounds | Click sounds per button, keyboard sound set, both volumes, library refresh. |
-| Presenter | Magnifier lens (shape, placement, zoom, size, frame color or no frame) and key display (what to show, mouse buttons, position, size, hold time, opacity, backdrop). |
+| Presenter | Magnifier lens (shape, placement, zoom, size, frame color or no frame) and key display (what to show, clicks and scrolling, position, size, hold time, opacity, backdrop). |
 | Rules | Fullscreen-game and confined-pointer pause, excluded and allowed apps, administrator mode, recording visibility, startup. |
-| Appearance | Dark or light palette, presets and custom colors, extra zoom, spectrum line, frame pacing for all effects, profiles, restore all defaults. |
+| Appearance | Dark or light palette, presets and custom colors, extra zoom, spectrum line, frame pacing for all effects, profiles, restore all defaults, update notice. |
 | Shortcuts | Nine global shortcuts, recorded or typed. |
 
 [docs/SETTINGS.md](docs/SETTINGS.md) explains every control and range.
@@ -171,7 +171,7 @@ The window has eight pages. Every setting saves as you change it, and every card
 | Restore cursors and pause | **Ctrl+Alt+F10** on Windows, **Ctrl+Shift+F10** on Linux |
 | Toggle all effects, highlight, clicks, click sounds, keyboard sounds, magnifier, key display, show settings | Unassigned until you set them |
 
-The tray menu offers the same toggles, restore and quit. Shortcuts need Ctrl, Alt or Win plus a key; Windows reserves F12.
+The tray menu offers the same toggles, your saved profiles, restore and quit. Shortcuts need Ctrl, Alt or Win plus a key; Windows reserves F12.
 
 ### Command line
 
@@ -208,7 +208,8 @@ See the [security notes](SECURITY.md).
 | No sound | Sounds are off by default. Use **Test** next to a file; a missing codec or device shows an error on the Sounds page. |
 | A shortcut does nothing | Another app owns that combination, or it is a bare key. Pick a different chord; the page reports conflicts. |
 | The magnifier reports an error or stays hidden | The Windows Magnification API is missing or blocked in that session (some stripped-down or remote setups). Every other effect keeps working. |
-| The key display shows nothing while typing | **Shortcuts only** is selected. Press a Ctrl, Alt or Win chord, or choose **Every key** on the Presenter page. |
+| The key display shows nothing while typing | **Shortcuts only** is selected, or the text goes into a password field. Press a Ctrl, Alt or Win chord, or choose **Every key** on the Presenter page. |
+| A password shows on the key display | Terminals, games and some apps do not tell Windows which fields hold passwords. Choose **Shortcuts only** before you type one there. |
 | SmartScreen or antivirus warns about the EXE | The binary is unsigned. Build from source if you want to verify it; see [SECURITY.md](SECURITY.md). |
 | Linux: no highlights or click effects | X11 needs a compositing window manager and XInput 2.1. On GNOME Wayland, install the extension from `Linux/gnome-extension`. |
 
@@ -249,6 +250,8 @@ Turn off **Start with Windows** (and administrator mode, which removes its sched
 | Global shortcuts | RegisterHotKey | X11 passive grabs | Not implemented |
 | Click and keyboard sounds | WAV + installed Windows codecs through WASAPI | WAV + PulseAudio-compatible server | Bridge; see adapter guide |
 | Settings window, profiles, full reset, startup | Yes | Yes | Same GTK settings app |
+| Profiles in the tray menu, update notice | Yes | Not implemented | Not implemented |
+| Typing hidden in password fields | Fields that Windows recognizes | Not possible | Fields the application reports |
 
 Xwayland is not a route to global native Wayland input. KDE Plasma, wlroots and other Wayland compositors would need dedicated adapters; the GNOME extension does not cover them. The supplied binaries are x64 builds.
 
@@ -272,7 +275,7 @@ cmake --build build-msvc --config Release
 python tools/build_zig.py --zig /path/to/zig --test
 ```
 
-Builds the app and the developer checks in `build/`. The cursor, runtime and overlay suites need `--run` on an idle desktop with the app closed. They move the mouse and replace cursors while they run; the runtime suite also opens a fullscreen test window and a fullscreen test "game" (a copy of itself in a temporary Steam-style folder under `%TEMP%`), and the overlay suite presses F24, a key with no standard function, and writes its screenshots beside `visual_smoke.exe`. Leave the mouse and keyboard alone meanwhile.
+Builds the app and the developer checks in `build/`. The cursor, runtime and overlay suites need `--run` on an idle desktop with the app closed; so does the password check, which opens a small window that takes the keyboard focus for a few seconds. They move the mouse and replace cursors while they run; the runtime suite also opens a fullscreen test window and a fullscreen test "game" (a copy of itself in a temporary Steam-style folder under `%TEMP%`), and the overlay suite presses F24, a key with no standard function, and writes its screenshots beside `visual_smoke.exe`. Leave the mouse and keyboard alone meanwhile.
 
 ### Linux
 
@@ -296,7 +299,7 @@ The **Draft release** workflow also attaches an identical copy named `ClickShade
 
 - It never moves the pointer, changes mouse speed or acceleration, or replays input. Effects follow the position Windows reports.
 - It does not record what you type. Keyboard input is observed only while keyboard sounds or the key display are on. Sounds only learn whether an ordinary key, Space, Enter or Backspace went down; the key display turns a press into a keycap or a typed character that is dropped as soon as its row fades.
-- It has no account, telemetry, activity log, updater or network service.
+- It has no account, telemetry or activity log. The Windows app goes online only to ask GitHub for the newest version number: once a day if you switch the update notice on (it is off by default), or when you press **Check for updates**. It sends nothing about you and never downloads or installs anything by itself; GitHub sees your internet address, as with any website.
 - It does not inject into games or work around anti-cheat. It pauses in fullscreen games by default; quit it entirely if a game's rules require that.
 
 </details>

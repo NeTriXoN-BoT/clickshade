@@ -1,7 +1,8 @@
 # Security and privacy
 
-ClickShade is a local desktop utility. It has no account, telemetry, update server,
-network command listener, activity logger, mouse recording or keyboard recording.
+ClickShade is a local desktop utility. It has no account, telemetry, network
+command listener, activity logger, mouse recording or keyboard recording. The only
+network access is the optional update notice described below.
 It saves user preferences, explicitly requested exports/backups, one pre-import
 backup, an optional per-user startup entry and, only after a crash, a
 `crash-reports` folder (up to five text reports with their minidumps, plus
@@ -39,6 +40,26 @@ typed text. Nothing about typed keys is logged, stored or transmitted. The same
 boundary applies on X11 (raw key events subscribed only while one of the
 features is on) and in the GNOME companion (sounds receive a category over
 D-Bus; the key display's rows live in Shell memory while shown).
+
+With **Every key**, the Windows key display also tries to keep passwords off the
+screen. Each key that could reveal typed text waits on a separate thread while
+ClickShade asks Windows about the focused field: the `ES_PASSWORD` style of a
+standard text box, otherwise the UI Automation property `IsPassword`. No name,
+text or other property of the field is read. The key is shown only if the field
+was a normal one both before and after the press; a password field, a timeout
+(0.5 seconds) or an error drops it. This is a safeguard, not a guarantee: a
+terminal, a game or an application that does not report its password field looks
+like any other text. **Shortcuts only** never shows typed text and asks nothing.
+
+The update notice is off by default. When it is on, at most once a day, or when
+**Check for updates** is pressed, the Windows app sends one HTTPS request to
+`https://api.github.com/repos/NeTriXoN-BoT/clickshade/releases/latest` through
+WinHTTP, which it loads only for that request. Cookies, redirects and the Windows
+sign-in are switched off, and the request carries no version, setting or
+identifier. From the answer (at most 512 KiB) only the version number is used, and
+only if it consists of numbers. Nothing is downloaded or run: the app opens the
+fixed release page in the browser when the user asks for it. Profiles cannot
+switch the notice on.
 
 While it runs, the Windows app installs its cursors from multi-size cursor files
 it writes to a private temporary folder, `%TEMP%\ClickShade\cursors\<process>-...\`,
@@ -128,8 +149,9 @@ blanket promise about third-party enforcement or bans is made.
   shortcut-conflict rollback and user-selected path handling.
 - Linux cursor hide/show balance and synchronous GNOME extension cleanup.
 - The keyboard boundary: registration lifetime while keyboard sounds or the key
-  display are on, category reduction for sounds, and the key display's in-memory
-  rows with no key storage beyond them; the Task Scheduler/elevation path and
+  display are on, category reduction for sounds, the key display's in-memory
+  rows with no key storage beyond them, and the password-field check; the update
+  notice's single request and strict version parsing; the Task Scheduler/elevation path and
   the protected-location check that guards it; System32-only DLL loading;
   network-path detection on profile import; crash-report and minidump contents
   and the restart limit; the single-instance mutex and window messages.

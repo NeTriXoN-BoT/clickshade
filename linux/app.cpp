@@ -779,7 +779,7 @@ private:
             : "Shortcuts appear as keycaps on the pointer's monitor and fade after the hold time; with Every key, typed letters join into words. Keyboard input is subscribed only while this switch (or keyboard sounds) is on.");
         Toggle(keys, "Show the keys I press on screen", &Settings::keyDisplayEnabled);
         Combo(keys, "What to show", &Settings::keyDisplayMode, {{"Shortcuts only", 0}, {"Every key", 1}});
-        Toggle(keys, "Also show mouse buttons", &Settings::keyDisplayMouse);
+        Toggle(keys, "Also show clicks and shortcut scrolling", &Settings::keyDisplayMouse);
         Combo(keys, "Position", &Settings::keyDisplayPosition,
               {{"Bottom center", 0}, {"Top center", 1}, {"Bottom left", 2}, {"Bottom right", 3}});
         Slider(keys, "Text size", &Settings::keyDisplaySize, 60, 250, "%", 5);
@@ -787,6 +787,8 @@ private:
         Slider(keys, "Opacity", &Settings::keyDisplayOpacity, 20, 100, "%");
         Color(keys, "Backdrop color", &Settings::keyDisplayColor);
         Pack(keys, Label("Shortcuts only shows combinations with Ctrl, Alt or Super plus function keys, so typed text never appears. A key lives in memory only while its row is on screen; nothing is recorded, stored or sent. The display keeps working while an editor hides the pointer; excluded apps, fullscreen rules and the lock screen still pause it.", "muted small", true));
+        Pack(keys, Label(wayland_ ? "Every key hides typing in password fields only when the application tells GNOME about them. Many do not, so choose Shortcuts only before you type a password."
+                                  : "Every key cannot recognize password fields on X11. Choose Shortcuts only before you type a password.", "muted small", true));
     }
     void BuildAppearance() {
         auto* page = Page("appearance", "Appearance", "Make ClickShade feel at home. Interface colors are independent of your pointer effects.");

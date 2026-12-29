@@ -4,6 +4,7 @@
 #include "click_audio.h"
 #include "input_access.h"
 #include "key_display.h"
+#include "typing_guard.h"
 #include "win_event_listener.h"
 #include "shake_locator.h"
 #include "frame_pacing.h"
@@ -18,6 +19,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <cwctype>
 #include <exception>
@@ -39,6 +41,7 @@ constexpr UINT kCursorChanged = WM_APP + 44;
 constexpr UINT kDesktopChanged = WM_APP + 45;
 constexpr UINT kOptionalServiceChanged = WM_APP + 46;
 constexpr UINT kForegroundGeometryChanged = WM_APP + 47;
+constexpr UINT kTypingGuardFailed = WM_APP + 48;
 constexpr UINT_PTR kReleaseSafetyTimer = 1;
 constexpr UINT_PTR kForegroundTimer = 2;
 constexpr UINT_PTR kReloadTimer = 3;
@@ -393,8 +396,9 @@ struct Runtime::Impl {
     // exist; no key identity is kept once an event has been handled.
     std::array<bool, 256> keyDown{};
     bool rightAltDown = false;
-    bool modifierChordUsed = false; // A non-modifier key was pressed while modifiers were held.
-    unsigned chordModifiers = 0; // Every modifier held at some point during the current chord.
+    ModifierTap modifierTap;
+    WheelNotches wheel, tiltWheel;
+    TypingGuard typingGuard; // Hides passwords in every-key mode.
     bool keyServicesAllowed = false;
     bool sessionRegistered = false;
     bool inputDesktopActive = true;
@@ -600,12 +604,23 @@ struct Runtime::Impl {
     void ResetKeyState() noexcept {
         keyDown.fill(false);
         rightAltDown = false;
-        modifierChordUsed = false;
-        chordModifiers = 0;
+        modifierTap.Reset();
+        wheel.Reset();
+        tiltWheel.Reset();
     }
 
     bool KeyboardWanted() const noexcept {
         return settings.keyboardSoundsEnabled || settings.keyDisplayEnabled;
+    }
+
+    // Shortcuts-only mode never shows typed text, so only every-key mode
+    // needs to know about password fields.
+    void UpdateTypingGuard() noexcept {
+        typingGuard.SetActive(settings.enabled && settings.keyDisplayEnabled && settings.keyDisplayMode != 0);
+    }
+
+    static void ShowCheckedKey(void* context, const TypingGuard::Key& key) {
+        static_cast<Impl*>(context)->visuals.Key(key.virtualKey, key.scanCode, key.extended, key.modifiers);
     }
 
     // Keyboard observation exists only while keyboard sounds or the key
@@ -645,7 +660,22 @@ struct Runtime::Impl {
     void ShowKey(unsigned virtualKey, unsigned scanCode, bool extended, unsigned modifiers) {
         if (!servicesInitialized || !settings.keyDisplayEnabled || !MayApply(true)) return;
         if (!KeyDisplayWanted(settings.keyDisplayMode, virtualKey, modifiers)) return;
-        visuals.Key(virtualKey, scanCode, extended, modifiers);
+        if (typingGuard.Active()) typingGuard.Submit({virtualKey, scanCode, extended, modifiers});
+        else if (settings.keyDisplayMode == 0 || !RevealsTyping(virtualKey, modifiers))
+            visuals.Key(virtualKey, scanCode, extended, modifiers);
+    }
+
+    // Scrolling with a modifier held is a shortcut (Ctrl zooms). Plain
+    // scrolling gets no label: it would only cover the shortcuts.
+    void HandleWheel(const RAWMOUSE& mouse) {
+        if (!settings.keyDisplayEnabled) return;
+        if (!AnyModifierDown()) { wheel.Reset(); tiltWheel.Reset(); return; }
+        modifierTap.Used();
+        if (!settings.keyDisplayMouse) return;
+        const bool tilt = (mouse.usButtonFlags & RI_MOUSE_HWHEEL) != 0;
+        const int notches = (tilt ? tiltWheel : wheel).Add(static_cast<SHORT>(mouse.usButtonData));
+        const unsigned label = tilt ? (notches > 0 ? kWheelRight : kWheelLeft) : (notches > 0 ? kWheelUp : kWheelDown);
+        for (int n = std::min(std::abs(notches), 10); n > 0; --n) ShowKey(label, 0, false, CurrentModifiers() | kModMouse);
     }
 
     void HandleKeyboard(const RAWINPUT& input) {
@@ -660,24 +690,24 @@ struct Runtime::Impl {
         const bool modifier = IsModifierKey(key.VKey);
         if (released) {
             // A modifier tapped on its own is a shortcut too (Win opens Start,
-            // Alt focuses menus). It shows once every modifier is up again.
+            // Alt focuses menus). It shows once every modifier is up again,
+            // unless it belonged to a key, a click, a drag or scrolling.
             if (modifier && wasDown && !AnyModifierDown()) {
-                if (!modifierChordUsed && chordModifiers) {
-                    if (chordModifiers & kModAltGr) ShowKey(VK_RMENU, key.MakeCode, true, kModAltGr);
-                    else ShowKey(key.VKey, key.MakeCode, extended, chordModifiers & ~ModifierBit(key.VKey));
+                if (state.heldButtons) modifierTap.Used();
+                if (const unsigned tapped = modifierTap.Released()) {
+                    if (tapped & kModAltGr) ShowKey(VK_RMENU, key.MakeCode, true, kModAltGr);
+                    else ShowKey(key.VKey, key.MakeCode, extended, tapped & ~ModifierBit(key.VKey));
                 }
-                modifierChordUsed = false;
-                chordModifiers = 0;
             }
             return;
         }
         if (wasDown) return; // Autorepeat stays silent and unlabelled.
         if (modifier) {
-            chordModifiers |= ModifierBit(key.VKey);
-            if (rightAltDown && keyDown[VK_CONTROL]) chordModifiers |= kModAltGr;
+            modifierTap.Pressed(ModifierBit(key.VKey));
+            if (rightAltDown && keyDown[VK_CONTROL]) modifierTap.Pressed(kModAltGr);
             return;
         }
-        if (AnyModifierDown()) modifierChordUsed = true;
+        if (AnyModifierDown()) modifierTap.Used();
         if (servicesInitialized && settings.keyboardSoundsEnabled && MayApply(true))
             audio.Key(KeyCategoryOf(key.VKey));
         ShowKey(key.VKey, key.MakeCode, extended, CurrentModifiers());
@@ -916,7 +946,7 @@ struct Runtime::Impl {
             if (visualsChanged) visuals.UpdateSettings(settings);
             if (audioChanged) audio.UpdateSettings(settings);
         }
-        if (apply) RegisterKeyboard(KeyboardWanted());
+        if (apply) { RegisterKeyboard(KeyboardWanted()); UpdateTypingGuard(); }
         if (!apply) return;
         if (pulseChanged) CancelPulse();
         if (appearanceChanged) {
@@ -1063,7 +1093,12 @@ struct Runtime::Impl {
             servicesInitialized && MayApply() &&
             (input.data.mouse.lLastX || input.data.mouse.lLastY ||
              (input.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE))) pointerActivityPending = true;
+        if (flags & (RI_MOUSE_WHEEL | RI_MOUSE_HWHEEL)) HandleWheel(input.data.mouse);
         if (!(flags & 0x03ff)) return;
+        // A modifier held for a click or a drag is not a tap of its own,
+        // whether or not the click itself is labelled.
+        if (AnyModifierDown()) modifierTap.Used();
+        if (MayApply(true)) typingGuard.Recheck();
         constexpr USHORT downs[] = {RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_DOWN,
             RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN};
         constexpr USHORT ups[] = {RI_MOUSE_LEFT_BUTTON_UP, RI_MOUSE_RIGHT_BUTTON_UP,
@@ -1098,12 +1133,11 @@ struct Runtime::Impl {
         // A packet may contain both down and up. It still produces one click
         // pulse/animation even though its final physical held mask is unchanged.
         if (down || up) shake.ClearTrace();
-        if (transitions && settings.keyDisplayEnabled && settings.keyDisplayMouse && servicesInitialized && MayApply(true)) {
+        if (transitions && settings.keyDisplayMouse) {
             constexpr unsigned buttonKeys[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
             const unsigned modifiers = CurrentModifiers() | kModMouse;
             for (unsigned i = 0; i < std::size(buttonKeys); ++i)
-                if (transitions & (1u << i)) visuals.Key(buttonKeys[i], 0, false, modifiers);
-            if (AnyModifierDown()) modifierChordUsed = true;
+                if (transitions & (1u << i)) ShowKey(buttonKeys[i], 0, false, modifiers);
         }
         UpdateEffect(false, transitions & 7u, transitions & settings.buttonMask);
     }
@@ -1348,6 +1382,9 @@ struct Runtime::Impl {
             DesktopChanged(); return 0;
         case kOptionalServiceChanged:
             Publish(); return 0;
+        case kTypingGuardFailed:
+            state.visualError = L"Windows cannot tell which fields are password fields, so the key display shows shortcuts but no typed text.";
+            Publish(); return 0;
         case kCursorChanged:
             cursorQueued = false;
             if (RefreshCursorRules()) UpdateEffect();
@@ -1502,6 +1539,8 @@ struct Runtime::Impl {
         servicesAllowed = false;
         keyServicesAllowed = false;
         RegisterKeyboard(KeyboardWanted());
+        typingGuard.Configure(ShowCheckedKey, this, window, kTypingGuardFailed);
+        UpdateTypingGuard();
         UpdateForeground();
         return true;
     }
@@ -1521,6 +1560,7 @@ struct Runtime::Impl {
         CancelShake();
         if (shakeTimer) { CloseHandle(shakeTimer); shakeTimer = nullptr; }
         if (shakeScaleLibrary) { FreeLibrary(shakeScaleLibrary); shakeScaleLibrary = nullptr; monitorDpi = nullptr; }
+        typingGuard.Stop(); // Its keys go to the renderer.
         try {
             visuals.Stop();
             audio.Stop();

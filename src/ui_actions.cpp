@@ -399,6 +399,10 @@ void App::Show() {
 
 void App::TrayMenu() {
     HMENU menu = CreatePopupMenu();
+    if (UpdateAvailable()) {
+        AppendMenuW(menu, MF_STRING, TrayUpdate, (L"Get ClickShade " + settings.updateLatest + L"...").c_str());
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    }
     AppendMenuW(menu, MF_STRING, TrayOpen, L"Open ClickShade");
     AppendMenuW(menu, MF_STRING | (settings.enabled ? MF_CHECKED : 0), TrayEnable, L"Enable ClickShade");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -409,13 +413,28 @@ void App::TrayMenu() {
     AppendMenuW(menu, MF_STRING | (settings.magnifierEnabled ? MF_CHECKED : 0), TrayMagnifier, L"Magnifier");
     AppendMenuW(menu, MF_STRING | (settings.keyDisplayEnabled ? MF_CHECKED : 0), TrayKeyDisplay, L"Key display");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    // Read when the menu opens, so profiles that were added, renamed or
+    // deleted in the folder are always up to date.
+    const auto profiles = ListProfiles(SettingsProfileDirectory(false));
+    HMENU profileMenu = CreatePopupMenu();
+    for (std::size_t n = 0; n < profiles.size(); ++n) {
+        Settings saved; std::wstring ignored, label;
+        const bool current = LoadSettingsProfile(profiles[n].path, saved, ignored) && SameProfile(settings, saved);
+        for (const wchar_t c : profiles[n].name.substr(0, 60)) label.append(c == L'&' ? 2 : 1, c);
+        AppendMenuW(profileMenu, MF_STRING | (current ? MF_CHECKED : 0), TrayProfileBase + n, label.c_str());
+    }
+    if (!profiles.empty()) AppendMenuW(profileMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(profileMenu, MF_STRING, TrayProfileSave, L"Save current settings as a profile...");
+    AppendMenuW(profileMenu, MF_STRING, TrayProfileFolder, L"Open profiles folder");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(profileMenu), L"Profiles");
     AppendMenuW(menu, MF_STRING, TrayRestore, L"Restore cursors and pause");
     AppendMenuW(menu, MF_STRING, TrayQuit, L"Quit");
     POINT point{}; GetCursorPos(&point); SetForegroundWindow(window);
     const UINT result = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, point.x, point.y, 0, window, nullptr);
     DestroyMenu(menu);
     PostMessageW(window, WM_NULL, 0, 0);
-    if (result) Command(result);
+    if (result >= TrayProfileBase && result < TrayProfileBase + profiles.size()) SwitchProfile(profiles[result - TrayProfileBase]);
+    else if (result) Command(result);
 }
 
 void App::RestoreAndPause() {
@@ -427,11 +446,15 @@ void App::RestoreAndPause() {
 
 std::wstring App::PickProfile(bool save) {
     std::vector<wchar_t> path(32768, 0);
-    if (save) lstrcpynW(path.data(), L"ClickShade-profile.ini", static_cast<int>(path.size()));
+    // Export starts in ClickShade's own folder: profiles kept there are listed
+    // in the tray menu. A full path also overrides the last folder used.
+    const auto folder = SettingsProfileDirectory(save);
+    if (save) lstrcpynW(path.data(), (folder.empty() ? std::wstring() : folder + L"\\").append(L"My profile.ini").c_str(), static_cast<int>(path.size()));
     OPENFILENAMEW dialog{}; dialog.lStructSize = sizeof(dialog); dialog.hwndOwner = window;
     dialog.lpstrFilter = L"ClickShade Windows profile (*.ini)\0*.ini\0\0";
     dialog.lpstrFile = path.data(); dialog.nMaxFile = static_cast<DWORD>(path.size());
     dialog.lpstrDefExt = L"ini";
+    if (!save && !folder.empty()) dialog.lpstrInitialDir = folder.c_str();
     dialog.lpstrTitle = save ? L"Export ClickShade profile" : L"Import ClickShade profile";
     dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER | OFN_DONTADDTORECENT | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
     if (save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog)) return path.data();
@@ -459,18 +482,23 @@ void App::ExportSettingsProfile(bool backup) {
     MessageBoxW(window, text.c_str(), L"ClickShade", MB_OK | MB_ICONINFORMATION);
 }
 
-bool App::ApplyImportedSettings(Settings candidate, std::wstring& error) {
+bool App::ApplyImportedSettings(Settings candidate, std::wstring& error, bool backup) {
     error.clear();
     CancelShortcutCapture();
-    // Startup registration and administrator mode belong to this PC. A
-    // profile records their old values for reference only.
+    // Startup registration, administrator mode and the update notice belong
+    // to this PC. A profile records the first two for reference only.
     candidate.startWithWindows = IsStartupEnabled();
     candidate.runAsAdministrator = settings.runAsAdministrator;
+    candidate.updateCheck = settings.updateCheck;
+    candidate.updateCheckedAt = settings.updateCheckedAt;
+    candidate.updateLatest = settings.updateLatest;
     Settings previous = settings; previous.startWithWindows = candidate.startWithWindows;
-    const auto backup = SettingsProfileBackupPath(true);
-    if (backup.empty()) { error = L"The previous-settings backup folder could not be opened. No preferences were changed."; return false; }
-    if (!SaveSettingsProfile(backup, previous, error)) {
-        error = L"The previous settings could not be backed up. No preferences were changed.\n\n" + error; return false;
+    if (backup) {
+        const auto path = SettingsProfileBackupPath(true);
+        if (path.empty()) { error = L"The previous-settings backup folder could not be opened. No preferences were changed."; return false; }
+        if (!SaveSettingsProfile(path, previous, error)) {
+            error = L"The previous settings could not be backed up. No preferences were changed.\n\n" + error; return false;
+        }
     }
     if (!RegisterShortcuts(candidate, error)) {
         std::wstring recovery;
@@ -496,18 +524,15 @@ bool App::ApplyImportedSettings(Settings candidate, std::wstring& error) {
     return true;
 }
 
-void App::ImportSettingsProfile() {
-    const auto path = PickProfile(false); if (path.empty()) return;
-    Settings candidate; std::wstring error;
-    if (!LoadSettingsProfile(path, candidate, error)) {
-        MessageBoxW(window, error.c_str(), L"Profile was not imported", MB_ICONWARNING); return;
-    }
-    std::wstring question = L"Apply all preferences from this Windows profile?\n\n"
-        L"Your current preferences will first replace the single before-import backup. "
-        L"Startup registration and administrator mode stay unchanged. Sound and cursor paths may need to be selected again on this PC.";
+// Asks before a profile is applied: always for an import, otherwise only when
+// it uses files on other computers. Returns IDYES or IDOK to apply it, IDNO to
+// apply it without those files (already removed) and IDCANCEL to stop.
+int App::ConfirmProfilePaths(Settings& candidate, const std::wstring& introduction, bool alwaysAsk) {
+    std::wstring question = introduction;
     // Nothing has opened these paths yet. A shared profile could point at a
     // server that collects the Windows sign-in, so they stay out by default.
     const auto remote = NetworkProfilePaths(candidate);
+    if (remote.empty() && !alwaysAsk) return IDOK;
     if (!remote.empty()) {
         question += L"\n\nThis profile also uses files on other computers or devices:\n";
         for (const auto& field : remote) {
@@ -515,12 +540,42 @@ void App::ImportSettingsProfile() {
             question += L"\n" + std::wstring(field.label) + L": " + (value.size() > 120 ? value.substr(0, 117) + L"..." : value);
         }
         question += L"\n\nOpening them connects to those computers with your Windows sign-in. "
-                    L"Choose Yes to keep these paths, No to import without them, or Cancel to import nothing.";
+                    L"Choose Yes to keep these paths, No to continue without them, or Cancel to change nothing.";
     }
-    const int answer = MessageBoxW(window, question.c_str(), L"Import profile?",
+    const int answer = MessageBoxW(window, question.c_str(), alwaysAsk ? L"Import profile?" : L"Switch profile?",
         (remote.empty() ? MB_OKCANCEL : MB_YESNOCANCEL) | MB_ICONQUESTION | MB_DEFBUTTON2);
-    if (answer != IDOK && answer != IDYES && answer != IDNO) return;
     if (answer == IDNO) for (const auto& field : remote) (candidate.*field.member).clear();
+    return answer == IDOK || answer == IDYES || answer == IDNO ? answer : IDCANCEL;
+}
+
+// Applies a profile from the tray menu without a dialog. Settings that no
+// saved profile holds are kept in the before-import backup first; switching
+// between saved profiles leaves that backup alone.
+void App::SwitchProfile(const SavedProfile& profile) {
+    Settings candidate; std::wstring error;
+    if (!LoadSettingsProfile(profile.path, candidate, error)) {
+        MessageBoxW(window, error.c_str(), L"Profile was not applied", MB_ICONWARNING); return;
+    }
+    if (ConfirmProfilePaths(candidate, L"Switch to the profile \"" + profile.name + L"\"?", false) == IDCANCEL) return;
+    bool saved = false;
+    for (const auto& other : ListProfiles(SettingsProfileDirectory(false))) {
+        Settings stored; std::wstring ignored;
+        if (LoadSettingsProfile(other.path, stored, ignored) && SameProfile(settings, stored)) { saved = true; break; }
+    }
+    if (!ApplyImportedSettings(std::move(candidate), error, !saved))
+        MessageBoxW(window, (L"The profile was not applied.\n\n" + error).c_str(), L"ClickShade", MB_ICONWARNING);
+}
+
+void App::ImportSettingsProfile() {
+    const auto path = PickProfile(false); if (path.empty()) return;
+    Settings candidate; std::wstring error;
+    if (!LoadSettingsProfile(path, candidate, error)) {
+        MessageBoxW(window, error.c_str(), L"Profile was not imported", MB_ICONWARNING); return;
+    }
+    const int answer = ConfirmProfilePaths(candidate, L"Apply all preferences from this Windows profile?\n\n"
+        L"Your current preferences will first replace the single before-import backup. "
+        L"Startup registration, administrator mode and the update notice stay unchanged. Sound and cursor paths may need to be selected again on this PC.", true);
+    if (answer == IDCANCEL) return;
     if (!ApplyImportedSettings(std::move(candidate), error)) {
         MessageBoxW(window, (L"The profile was not applied.\n\n" + error).c_str(), L"ClickShade", MB_ICONWARNING); return;
     }
@@ -539,6 +594,8 @@ void App::ResetAllSettings() {
         L"Restore all defaults?", MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2);
     if (answer != IDOK) return;
     const Settings defaults{};
+    KillTimer(window, kUpdateTimer);
+    updateStatus.clear();
     std::wstring error;
     // Save the complete replacement before changing the live runtime. An
     // unsuccessful atomic save leaves the old preferences in place.
@@ -569,8 +626,56 @@ void App::ResetAllSettings() {
     SetWindowTextW(controls[Allowed], L"");
     ApplyTheme();
     Scale(true);
+    ShowUpdateState();
     Layout();
     ReadStatus();
+}
+
+bool App::UpdateAvailable() const { return IsNewerVersion(settings.updateLatest, kClickShadeVersionW); }
+
+void App::ShowUpdateState() {
+    const bool available = UpdateAvailable(), busy = updates.Busy();
+    SetWindowTextW(controls[UpdateNow], busy ? L"Checking..." : available
+        ? (L"Get ClickShade " + settings.updateLatest).c_str() : L"Check for updates");
+    EnableWindow(controls[UpdateNow], !busy);
+}
+
+void App::CheckForUpdate(bool asked) {
+    updateAsked = updateAsked || asked;
+    updates.Start(window, kUpdateAnswer);
+    ShowUpdateState();
+}
+
+void App::UpdateTimer() {
+    if (!settings.updateCheck) { KillTimer(window, kUpdateTimer); return; }
+    SetTimer(window, kUpdateTimer, kUpdateRepeatMs, nullptr);
+    if (UpdateCheckDue(settings.updateCheckedAt, UnixTime())) CheckForUpdate(false);
+}
+
+void App::ReadUpdateAnswer() {
+    const auto answer = updates.Answer();
+    const bool asked = updateAsked, known = UpdateAvailable();
+    const std::wstring previous = settings.updateLatest;
+    updateAsked = false;
+    if (answer.reached) {
+        const bool newer = IsNewerVersion(answer.version, kClickShadeVersionW);
+        settings.updateCheckedAt = UnixTime();
+        settings.updateLatest = newer ? answer.version : std::wstring();
+        updateStatus = newer ? std::wstring() : std::wstring(L"ClickShade ") + kClickShadeVersionW + L" is the newest version.";
+        // Once per version, and never over a game or a presentation.
+        if (newer && settings.updateCheck && !asked && !(known && previous == answer.version)) {
+            NOTIFYICONDATAW data{}; data.cbSize = sizeof(data); data.hWnd = window; data.uID = 1;
+            data.uFlags = NIF_INFO; data.dwInfoFlags = NIIF_INFO | NIIF_RESPECT_QUIET_TIME | NIIF_NOSOUND;
+            lstrcpynW(data.szInfoTitle, (L"ClickShade " + answer.version + L" is available").c_str(), 64);
+            lstrcpynW(data.szInfo, L"Click here to open the download page. You can also find it in the tray menu.", 256);
+            Shell_NotifyIconW(NIM_MODIFY, &data);
+        }
+        Persist(false);
+    } else if (asked) {
+        updateStatus = L"GitHub could not be reached. Check your internet connection and try again.";
+    }
+    ShowUpdateState();
+    Layout();
 }
 
 void App::Exit() {
@@ -808,6 +913,13 @@ void App::Command(UINT id) {
     if (id == MagnifierCentered || id == MagnifierBeside) { settings.magnifierPosition = id == MagnifierBeside ? 1 : 0; Persist(false); Layout(); return; }
     if (id == KeyDisplayShortcuts || id == KeyDisplayAll) { settings.keyDisplayMode = id == KeyDisplayAll ? 1 : 0; Persist(false); Layout(); return; }
     if (id >= KeyDisplayBottom && id <= KeyDisplayBottomRight) { settings.keyDisplayPosition = static_cast<int>(id - KeyDisplayBottom); Persist(false); Layout(); return; }
+    if (id == UpdateCheck) {
+        Persist();
+        // Switching it on is a wish to know now; the daily rhythm starts here.
+        if (settings.updateCheck) { SetTimer(window, kUpdateTimer, kUpdateRepeatMs, nullptr); CheckForUpdate(true); }
+        else KillTimer(window, kUpdateTimer);
+        return;
+    }
     for (const auto& spec : kToggles) if (id == static_cast<UINT>(spec.id) && spec.id != Startup) { Persist(); return; }
     if ((id >= Left && id <= Side2)) { Persist(); return; }
     switch (id) {
@@ -820,6 +932,13 @@ void App::Command(UINT id) {
     case OpenSettingsFolder: OpenFolder(SettingsDirectory()); break;
     case OpenCrashFolder: OpenFolder(CrashReportDirectory()); break;
     case OpenHomepage: ShellExecuteW(window, L"open", kClickShadeHomepage, nullptr, nullptr, SW_SHOWNORMAL); break;
+    case UpdateNow: case TrayUpdate:
+        if (UpdateAvailable())
+            ShellExecuteW(window, L"open", (std::wstring(kClickShadeHomepage) + L"/releases/latest").c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        else CheckForUpdate(true);
+        break;
+    case TrayProfileSave: page = kAppearancePage; scroll = 0; Layout(); Show(); ExportSettingsProfile(false); break;
+    case TrayProfileFolder: OpenFolder(SettingsProfileDirectory(true)); break;
     case HotkeyApply: ApplyShortcuts(); break;
     case RefreshAuto: settings.visualRefreshRate = Checked(RefreshAuto) ? 0 : 144; SyncControls(); Persist(false); break;
     case IdleHideEnable: settings.highlightIdleHideMs = Checked(IdleHideEnable) ? 2000 : 0; SyncControls(); Persist(false); break;

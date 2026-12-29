@@ -1,5 +1,6 @@
 // Headless checks for the key display's labels and its shortcuts-only policy.
 #include "key_display.h"
+#include "typing_guard.h"
 
 #include <cstdio>
 #include <string>
@@ -133,6 +134,53 @@ int wmain() {
           "modifier detection covers Ctrl, Shift, Alt and Win variants only");
     Check(ModifierBit(VK_RCONTROL) == kModControl && ModifierBit(VK_LMENU) == kModAlt && ModifierBit(VK_TAB) == 0,
           "modifier bits map left and right variants to one flag");
+    Check(Label(kWheelUp, 0, false, kModMouse | kModControl, L"Ctrl + Scroll up", layout) &&
+          Label(kWheelDown, 0, false, kModMouse | kModShift, L"Shift + Scroll down", layout) &&
+          Label(kWheelLeft, 0, false, kModMouse | kModAlt, L"Alt + Scroll left", layout) &&
+          Label(kWheelRight, 0, false, kModMouse | kModWin, L"Win + Scroll right", layout), "scrolling with a modifier is labelled");
+    Check(KeyDisplayWanted(0, kWheelUp, kModMouse | kModControl) && TypedText(kWheelUp, 0, kModMouse, layout).empty(),
+          "scrolling follows the mouse switch and types nothing");
+    {
+        ModifierTap tap;
+        tap.Pressed(kModWin);
+        Check(tap.Released() == kModWin && tap.Released() == 0, "a tapped modifier is reported once");
+        tap.Pressed(kModControl); tap.Used();
+        Check(tap.Released() == 0, "a modifier held for a click or the wheel is not a tap");
+        tap.Pressed(kModControl); tap.Pressed(kModShift);
+        Check(tap.Released() == (kModControl | kModShift), "two modifiers tapped together are both reported");
+        tap.Used(); tap.Reset(); tap.Pressed(kModAlt);
+        Check(tap.Released() == kModAlt, "a reset forgets earlier use");
+    }
+    {
+        WheelNotches wheel;
+        Check(wheel.Add(120) == 1 && wheel.Add(-120) == -1 && wheel.Add(360) == 3, "a normal wheel gives one label per notch");
+        wheel.Reset();
+        Check(wheel.Add(30) == 0 && wheel.Add(30) == 0 && wheel.Add(30) == 0 && wheel.Add(30) == 1, "small steps add up to a notch");
+        wheel.Reset();
+        Check(wheel.Add(90) == 0 && wheel.Add(-90) == 0 && wheel.Add(-30) == -1, "a change of direction starts over");
+    }
+    Check(RevealsTyping('A', 0) && RevealsTyping('A', kModShift) && RevealsTyping('7', 0) && RevealsTyping(VK_SPACE, 0) &&
+          RevealsTyping(VK_OEM_1, 0) && RevealsTyping(VK_NUMPAD5, 0) && RevealsTyping(VK_BACK, 0) && RevealsTyping(0xe7, 0),
+          "letters, digits, symbols, Space and Backspace count as typing");
+    Check(RevealsTyping('Q', kModAltGr) && RevealsTyping('Q', kModControl | kModAlt) && RevealsTyping(VK_NUMPAD1, kModAlt),
+          "AltGr, Ctrl+Alt and Alt codes type characters too");
+    Check(!RevealsTyping('V', kModControl) && !RevealsTyping('V', kModControl | kModShift) && !RevealsTyping('D', kModWin) &&
+          !RevealsTyping('F', kModAlt) && !RevealsTyping(VK_DELETE, kModControl | kModAlt), "shortcuts do not");
+    Check(!RevealsTyping(VK_RETURN, 0) && !RevealsTyping(VK_TAB, 0) && !RevealsTyping(VK_ESCAPE, 0) && !RevealsTyping(VK_LEFT, kModShift) &&
+          !RevealsTyping(VK_F5, 0) && !RevealsTyping(VK_SHIFT, 0) && !RevealsTyping(VK_VOLUME_UP, 0) && !RevealsTyping(VK_CAPITAL, 0) &&
+          !RevealsTyping(VK_LBUTTON, kModMouse) && !RevealsTyping(kWheelUp, kModMouse | kModControl), "nor do command keys and the mouse");
+    {
+        using Field = FocusedField;
+        TypingGate gate;
+        Check(!gate.Allow(Field::Plain, 1000) && gate.Allow(Field::Plain, 1001), "nothing shows before a first look at the field");
+        Check(!gate.Allow(Field::Password, 1100) && !gate.Allow(Field::Password, 1200), "a password field hides typing");
+        Check(!gate.Allow(Field::Plain, 1300) && !gate.Allow(Field::Plain, 1301) && gate.Allow(Field::Plain, 1300 + TypingGate::kPasswordMarginMs),
+              "typing shows again only a moment after the password field is left");
+        Check(!gate.Allow(Field::Unknown, 2000) && !gate.Allow(Field::Plain, 2001) && gate.Allow(Field::Plain, 2002),
+              "no answer hides typing");
+        gate.Seen(Field::Password, 3000); gate.Seen(Field::Unknown, 3001); gate.Seen(Field::Plain, 3002);
+        Check(!gate.Allow(Field::Plain, 3003) && gate.Allow(Field::Plain, 3300), "leaving through an unknown field keeps the margin");
+    }
     std::printf("RESULT %d passed, %d failed; labels and policy only, no input observation.\n", passed, failed);
     return failed ? 1 : 0;
 }

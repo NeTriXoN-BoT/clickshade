@@ -788,6 +788,9 @@ Settings LoadSettings() {
         shortcut(L"HotkeyKeyboardSounds", s.hotkeyKeyboardSounds);
         shortcut(L"HotkeyMagnifier", s.hotkeyMagnifier);
         shortcut(L"HotkeyKeyDisplay", s.hotkeyKeyDisplay);
+        s.updateCheck = flag(L"UpdateCheck", s.updateCheck);
+        s.updateCheckedAt = ini.Integer(L"UpdateCheckedAt", 0);
+        s.updateLatest = ini.Text(L"UpdateLatest", L"", 32);
         ApplyLegacyUpgrades(s, version, hadHighlightStyle, highlightFilled, hadClickStyle, clickFilled);
     }
     s.startWithWindows = IsStartupEnabled();
@@ -902,6 +905,11 @@ std::wstring SerializeSettings(const Settings& s, bool profile) {
     write(L"HotkeyKeyboardSounds", s.hotkeyKeyboardSounds);
     write(L"HotkeyMagnifier", s.hotkeyMagnifier);
     write(L"HotkeyKeyDisplay", s.hotkeyKeyDisplay);
+    if (!profile) {
+        flag(L"UpdateCheck", s.updateCheck);
+        number(L"UpdateCheckedAt", s.updateCheckedAt);
+        write(L"UpdateLatest", s.updateLatest);
+    }
     return data;
 }
 
@@ -1280,14 +1288,59 @@ bool LoadSettingsProfile(const std::wstring& requestedPath, Settings& settings, 
     return true;
 }
 
-std::wstring SettingsProfileBackupPath(bool beforeImport) {
+namespace {
+constexpr wchar_t kBeforeImportName[] = L"before-import.ini";
+constexpr wchar_t kManualBackupName[] = L"settings-backup.ini";
+} // namespace
+
+std::wstring SettingsProfileDirectory(bool create) {
     const auto directory = SettingsDirectory();
     if (directory.empty()) return {};
     const auto profiles = directory + L"\\profiles";
-    if (!EnsureDirectory(profiles)) return {};
+    if (create && !EnsureDirectory(profiles)) return {};
     const DWORD attributes = GetFileAttributesW(profiles.c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return {};
-    return profiles + (beforeImport ? L"\\before-import.ini" : L"\\settings-backup.ini");
+    if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return {};
+    return profiles;
+}
+
+std::wstring SettingsProfileBackupPath(bool beforeImport) {
+    const auto profiles = SettingsProfileDirectory(true);
+    return profiles.empty() ? std::wstring() : profiles + L"\\" + (beforeImport ? kBeforeImportName : kManualBackupName);
+}
+
+std::vector<SavedProfile> ListProfiles(const std::wstring& directory) {
+    std::vector<SavedProfile> result;
+    if (directory.empty()) return result;
+    WIN32_FIND_DATAW item{};
+    const HANDLE search = FindFirstFileW((directory + L"\\*.ini").c_str(), &item);
+    if (search == INVALID_HANDLE_VALUE) return result;
+    do {
+        const std::wstring name = item.cFileName;
+        // The search also matches short 8.3 names, so check the real ending.
+        if ((item.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_HIDDEN)) ||
+            name.size() <= 4 || _wcsicmp(name.c_str() + name.size() - 4, L".ini") != 0 ||
+            _wcsicmp(name.c_str(), kBeforeImportName) == 0 || _wcsicmp(name.c_str(), kManualBackupName) == 0) continue;
+        result.push_back({name.substr(0, name.size() - 4), directory + L"\\" + name});
+    } while (FindNextFileW(search, &item));
+    FindClose(search);
+    std::sort(result.begin(), result.end(), [](const SavedProfile& a, const SavedProfile& b) {
+        const int order = CompareStringEx(LOCALE_NAME_USER_DEFAULT, LINGUISTIC_IGNORECASE | SORT_DIGITSASNUMBERS,
+                                          a.name.c_str(), -1, b.name.c_str(), -1, nullptr, nullptr, 0);
+        return order ? order == CSTR_LESS_THAN : a.name < b.name;
+    });
+    if (result.size() > kMaximumListedProfiles) result.resize(kMaximumListedProfiles);
+    return result;
+}
+
+bool SameProfile(const Settings& first, const Settings& second) {
+    // These stay as they are on this PC when a profile is applied, and pausing
+    // ClickShade does not make it another profile.
+    Settings other = second;
+    other.enabled = first.enabled;
+    other.startWithWindows = first.startWithWindows;
+    other.runAsAdministrator = first.runAsAdministrator;
+    return SerializeSettings(first, true) == SerializeSettings(other, true);
 }
 
 bool IsNetworkOrDevicePath(const std::wstring& input) {

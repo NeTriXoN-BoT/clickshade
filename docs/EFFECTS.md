@@ -18,7 +18,7 @@ private operating-system animation or every recorder's renderer.
 | macOS-inspired shake locator | Sensitivity, maximum scale | Cached native arrow | Cached current cursor overlay | Use compositor facilities |
 | Click sounds | Left/right/middle, 33 templates in eleven sets, custom files, volume | WAV and installed codecs through WASAPI (waveOut fallback) | WAV | WAV through running bridge |
 | Magnifier lens | Zoom 125–800 %, size, round or rounded square, centered or beside, frame color or no frame | Magnification API window; own overlays excluded; live while resting | Beside the pointer, read from the screen as the pointer moves and about 30 times a second at rest | Square lens beside the pointer, cloned from the window layer |
-| Key display | Shortcuts only or every key, mouse buttons, four positions, size, hold time, opacity, backdrop | Raw Input while enabled; keycaps and typed words only in memory while shown | XI2 raw keys while enabled; same rows | Shell captured events; St keycaps |
+| Key display | Shortcuts only or every key, clicks and shortcut scrolling, four positions, size, hold time, opacity, backdrop | Raw Input while enabled; keycaps and typed words only in memory while shown | XI2 raw keys while enabled; same rows | Shell captured events; St keycaps |
 | Capture visibility | Show or hide every overlay in recordings and screenshots | Display affinity (Windows 10 version 2004 or later) | Always captured | Always captured |
 
 ## Published behavior and original tuning
