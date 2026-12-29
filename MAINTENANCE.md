@@ -24,7 +24,9 @@ pointer; the Windows runtime suite also opens a fullscreen window and a
 fullscreen test "game" (a copy of itself in a temporary Steam-style folder under
 `%TEMP%`), and the overlay suite presses F24 and writes its BMP screenshots
 beside its own executable (`visual_smoke.exe` from the Zig build,
-`ClickShadeVisualTest.exe` from CMake). Leave the mouse and keyboard alone while
+`ClickShadeVisualTest.exe` from CMake). The password check (`typing_guard_smoke.exe`
+or `ClickShadeTypingGuardTest.exe`) opens a small window that takes the keyboard
+focus for a few seconds. Leave the mouse and keyboard alone while
 they run, and close ClickShade first. Do not claim Windows compatibility from a
 Wine pass, audible playback from decoder tests, or Wayland compatibility from
 JavaScript syntax checks.

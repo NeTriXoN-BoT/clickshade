@@ -108,9 +108,11 @@ cursor restoration occurs before optional-worker joins.
 Keyboard sounds and the key display register the keyboard usage with Raw Input
 only while one of them is enabled. The input thread reduces each key-down to one
 of four categories for the audio worker. For the key display it applies the
-shortcuts-only policy, tracks which modifiers were held during a chord (so a
-tapped Win or Ctrl is labelled on release while Shift+letter typing is not), and
-posts the virtual key, scan code and modifier flags to the renderer, which formats
+shortcuts-only policy, tracks what held modifiers were used for (so a tapped Win
+or Ctrl is labelled on release, while one held for a key, a click, a drag or the
+wheel is not), turns wheel movement with a modifier held into whole notches, and
+posts the virtual key, scan code and modifier flags to the renderer, in every-key
+mode through the password check described under Rendering. The renderer formats
 the label from the foreground window's keyboard layout. Nothing about a key is
 kept once its label has faded. Both keyboard features keep working while an
 application hides the pointer. A set folder provides up to six shuffled key
@@ -172,7 +174,7 @@ The GNOME extension observes available captured events plus sampled button state
 
 ## Privacy and limits
 
-Preferences, user-directed exports/backups, a single pre-import backup, an opt-in startup entry and, after a crash, the `crash-reports` folder (up to five `.txt`/`.dmp` pairs plus `last-crash.txt`) are the intended persistent app data. The temporary cursor folder lasts only as long as the instance that wrote it; after a hard exit, the next start of an unelevated instance removes it. There is no application activity/debug logger, telemetry, network endpoint, automatic update checker, input recording or screenshots. Errors are shown on screen. In-memory counters used by explicit developer checks are not persisted or shown as a diagnostic panel.
+Preferences, user-directed exports/backups, a single pre-import backup, an opt-in startup entry and, after a crash, the `crash-reports` folder (up to five `.txt`/`.dmp` pairs plus `last-crash.txt`) are the intended persistent app data. The temporary cursor folder lasts only as long as the instance that wrote it; after a hard exit, the next start of an unelevated instance removes it. There is no application activity/debug logger, telemetry, input recording or screenshots. The only network access is the Windows update notice: one HTTPS request to GitHub for the latest version number, at most once a day and only when the user switched it on, or when **Check for updates** is pressed. The time of the last answer and a newer version number are kept in the settings file, never in profiles. Nothing is downloaded or installed. Errors are shown on screen. In-memory counters used by explicit developer checks are not persisted or shown as a diagnostic panel.
 
 Foreground process names and image paths are obtained through limited OS metadata APIs for matching rules and the fullscreen-game test, which on Windows also reads Game Bar's game list from the registry and on Linux reads `/proc/<pid>/exe`, `cmdline` and, on X11, parent process names. None of it is stored. This is not process-memory access. Out-of-context accessibility hooks are used on Windows; claiming "no hooks of any kind" would be inaccurate. There is no anti-cheat bypass or universal certification.
 
@@ -180,7 +182,7 @@ Foreground process names and image paths are obtained through limited OS metadat
 
 Build both binaries after source/resource edits. `ClickShade.exe` resolves its static DLL imports from System32 only (`DependentLoadFlags` = `LOAD_LIBRARY_SEARCH_SYSTEM32`, honored from Windows 10 version 1607), so a DLL planted beside it in a writable download folder is ignored. MSVC builds set it with `/DEPENDENTLOADFLAG:0x800`; MinGW and Zig builds get it from the load configuration defined in `src/app.cpp`, and `tools/build_zig.py` fails the build when the linked image lacks it. Comctl32 v6 still comes from WinSxS through the manifest. The packager uses an explicit source manifest, rejects stale/wrong-architecture applications, excludes build debris and compiled tests, preserves Linux permissions, and checks every ZIP entry's SHA-256. CI additionally verifies both build revisions against the checked-out tag.
 
-Test source is included for reproducibility. Test executables require an explicit developer build; interactive suites require `--run` and an isolated desktop and are not registered with CTest. CI runs every registered headless suite through `ctest` on both platforms: on Windows the layout geometry, frame pacing, shake, audio decoder, audio streaming, settings profile, shortcut parser, key-display label and pointer lead suites; on Linux the shared layout, pacing and shake suites plus settings, audio files, the GNOME bridge queue, shortcut syntax and fullscreen game detection. `linux/build.sh --test` and `tools/build_linux.py --test` keep their own lists of the same eight Linux suites. Do not promote Wine/Xvfb results to native Windows/GPU/game certification or GNOME mocks to real compositor coverage.
+Test source is included for reproducibility. Test executables require an explicit developer build; interactive suites require `--run` and an isolated desktop and are not registered with CTest. CI runs every registered headless suite through `ctest` on both platforms: on Windows the layout geometry, frame pacing, shake, audio decoder, audio streaming, settings profile, shortcut parser, key-display label, pointer lead, settings text and update notice suites; on Linux the shared layout, pacing and shake suites plus settings, audio files, the GNOME bridge queue, shortcut syntax and fullscreen game detection. `linux/build.sh --test` and `tools/build_linux.py --test` keep their own lists of the same eight Linux suites. Started by hand, the Build workflow also runs the interactive X11 suite on a virtual screen. Do not promote Wine/Xvfb results to native Windows/GPU/game certification or GNOME mocks to real compositor coverage.
 
 ## Profile transaction
 
@@ -193,7 +195,11 @@ loading for ordinary upgrades remains tolerant of missing new keys.
 
 The GUI parses first, asks to replace the current profile, saves one pre-import
 backup, applies shortcut registrations transactionally and atomically saves the
-candidate. Failure retains or restores working preferences/bindings. Actual
-startup registration is a machine choice and is not imported. Only after commit
+candidate. Failure retains or restores working preferences/bindings. The Windows
+tray menu lists the profiles in the app's own `profiles` folder and applies one the
+same way without asking, unless it holds network paths; it writes the pre-import
+backup only when no saved profile holds the current settings. Actual startup
+registration, administrator mode and the update notice are machine choices and are
+not imported. Only after commit
 does the GUI refresh runtime/theme/controls. Backup/export paths are not activity
 history; external cursor/audio files are not copied.
