@@ -28,7 +28,9 @@ LRESULT CALLBACK ToggleProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
     auto* app = reinterpret_cast<App*>(data);
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{}; HDC dc = BeginPaint(window, &paint);
-        app->DrawToggle(window, dc); EndPaint(window, &paint); return 0;
+        RECT client{}; GetClientRect(window, &client);
+        DrawAtOnce(dc, client, [&](HDC target) { app->DrawToggle(window, target); });
+        EndPaint(window, &paint); return 0;
     }
     if (message == WM_ERASEBKGND) return 1;
     if (message == WM_PRINTCLIENT) { app->DrawToggle(window, reinterpret_cast<HDC>(wparam)); return 0; }
@@ -133,7 +135,11 @@ LRESULT HandleControlMessage(App* app, HWND window, UINT message, WPARAM wparam,
     case WM_HSCROLL:
         if (lparam) app->SliderChanged(GetDlgCtrlID(reinterpret_cast<HWND>(lparam)), LOWORD(wparam) == TB_THUMBTRACK);
         return 0;
-    case WM_DRAWITEM: app->DrawButton(reinterpret_cast<DRAWITEMSTRUCT*>(lparam)); return TRUE;
+    case WM_DRAWITEM: {
+        DRAWITEMSTRUCT item = *reinterpret_cast<DRAWITEMSTRUCT*>(lparam);
+        DrawAtOnce(item.hDC, item.rcItem, [&](HDC target) { item.hDC = target; app->DrawButton(&item); });
+        return TRUE;
+    }
     case WM_MEASUREITEM: {
         auto* item = reinterpret_cast<MEASUREITEMSTRUCT*>(lparam);
         if (item->CtlType == ODT_COMBOBOX) { item->itemHeight = app->S(24); return TRUE; }

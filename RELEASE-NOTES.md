@@ -8,6 +8,7 @@ Cursor feedback, highlights, click effects and sounds for Windows, with a Linux 
 - **Switch profiles from the tray.** Save a profile for streaming, one for teaching and one for everyday use, then pick them under **Profiles** in the tray menu. No dialogs in between.
 - **Passwords stay off the key display.** With **Every key** on, typing is hidden in password fields that Windows recognizes, in browsers too. Terminals, games and some apps do not tell Windows about their password fields, so use **Shortcuts only** before you type a password there.
 - **The key display gets shortcuts with the mouse right.** Ctrl+click and Ctrl+scroll no longer leave a lone **Ctrl** on screen, and scrolling with Ctrl, Alt, Shift or Win held can be shown as well.
+- **Smoother text.** The settings window draws its text the way modern Windows apps do, without hard steps or colored edges.
 - **Linux and GNOME.** The same key display fixes on X11 and GNOME. GNOME hides passwords where the app reports the field; X11 cannot recognize password fields.
 
 The full list of changes is in `CHANGELOG.md` in the source.

@@ -32,7 +32,7 @@ if(NOT WIN32)
 endif()
 enable_language(RC)
 add_executable(ClickShade WIN32
-    src/app.cpp src/ui_layout.cpp src/ui_paint.cpp src/ui_actions.cpp src/ui_sounds.cpp
+    src/app.cpp src/ui_layout.cpp src/ui_paint.cpp src/ui_actions.cpp src/ui_sounds.cpp src/ui_text.cpp
     src/runtime.cpp src/cursor_engine.cpp src/settings.cpp src/recovery.cpp src/crash_guard.cpp
     src/visual_effects.cpp src/click_audio.cpp src/typing_guard.cpp src/update_check.cpp
     resources/app.rc)
@@ -97,6 +97,10 @@ if(CLICKSHADE_BUILD_TESTS)
     configure_clickshade_test(ClickShadeKeyDisplayTest)
     target_link_libraries(ClickShadeKeyDisplayTest PRIVATE user32)
     add_test(NAME WindowsKeyDisplayLabels COMMAND ClickShadeKeyDisplayTest)
+    add_executable(ClickShadeUiTextTest tests/ui_text_test.cpp src/ui_text.cpp)
+    configure_clickshade_test(ClickShadeUiTextTest)
+    target_link_libraries(ClickShadeUiTextTest PRIVATE user32 gdi32)
+    add_test(NAME WindowsUiText COMMAND ClickShadeUiTextTest)
     add_executable(ClickShadeUpdateCheckTest tests/update_check_test.cpp)
     configure_clickshade_test(ClickShadeUpdateCheckTest)
     add_test(NAME WindowsUpdateCheck COMMAND ClickShadeUpdateCheckTest)

@@ -109,12 +109,9 @@ private:
     int MeasureHeight(const std::wstring& text, int widthDip) const {
         HDC dc = GetDC(app_.panel);
         if (!dc) return 20;
-        HGDIOBJ old = SelectObject(dc, app_.fonts[FontSmall]);
-        RECT rect{0, 0, app_.S(widthDip), 0};
-        DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rect, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        SelectObject(dc, old);
+        const int height = WrappedHeight(dc, text, app_.S(widthDip), app_.fonts[FontSmall]);
         ReleaseDC(app_.panel, dc);
-        return std::max<int>(rect.bottom, app_.S(16));
+        return std::max(height, app_.S(16));
     }
     App& app_;
     int x_, y_, width_;
@@ -294,6 +291,7 @@ void App::ScrollBy(int pixels) {
 }
 
 void App::DeleteFonts() {
+    ForgetLabelFonts();
     for (auto& font : fonts) { if (font) DeleteObject(font); font = nullptr; }
 }
 
@@ -311,9 +309,9 @@ void App::Fonts() {
     ReleaseDC(window, dc);
     const bool segoe = std::wstring(face).rfind(L"Segoe UI", 0) == 0;
     const int headingWeight = segoe ? FW_SEMIBOLD : FW_BOLD;
-    // Grayscale AA avoids distorted small bold glyphs in the DejaVu
-    // fallback's ClearType rasterization. Normal Windows Segoe UI keeps CT.
-    const DWORD quality = std::wstring(face) == L"DejaVu Sans" ? ANTIALIASED_QUALITY : CLEARTYPE_QUALITY;
+    // Labels are drawn by DrawLabel. Windows draws the text fields itself;
+    // gray smoothing there matches the labels, without colored edges.
+    const DWORD quality = FontSmoothingWanted() ? ANTIALIASED_QUALITY : NONANTIALIASED_QUALITY;
     const auto make = [&](int tenthPoints, int weight) {
         return CreateFontW(-MulDiv(tenthPoints, dpi, 720), 0, 0, 0, weight, FALSE, FALSE,
             FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,

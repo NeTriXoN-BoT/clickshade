@@ -5,10 +5,7 @@
 namespace clickshade::ui {
 namespace {
 void TextOut(HDC dc, const std::wstring& value, RECT rect, HFONT font, COLORREF color, UINT flags) {
-    HFONT old = static_cast<HFONT>(SelectObject(dc, font));
-    SetTextColor(dc, color); SetBkMode(dc, TRANSPARENT);
-    DrawTextW(dc, value.c_str(), static_cast<int>(value.size()), &rect, flags);
-    SelectObject(dc, old);
+    DrawLabel(dc, value, rect, font, color, flags);
 }
 
 void RoundBox(HDC dc, RECT rect, COLORREF fill, COLORREF stroke, int radius) {

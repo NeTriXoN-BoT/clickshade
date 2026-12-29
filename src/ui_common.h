@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "recovery.h"
 #include "ui_scale.h"
+#include "ui_text.h"
 #include "hotkeys.h"
 #include "crash_guard.h"
 #include "update_check.h"

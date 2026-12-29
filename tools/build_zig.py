@@ -188,6 +188,10 @@ def main() -> int:
                           str(ROOT / "tests" / "key_display_test.cpp"), "-o", str(key_display_test), "-luser32"],
                 cwd=ROOT, env=env)
             print(f"Built {key_display_test} (headless key-display label and policy checks).", flush=True)
+            text_test = output / "ui_text_test.exe"
+            run(common + ["-municode", "-Wl,--subsystem,console", str(ROOT / "tests" / "ui_text_test.cpp"),
+                          str(ROOT / "src" / "ui_text.cpp"), "-o", str(text_test), "-luser32", "-lgdi32"], cwd=ROOT, env=env)
+            print(f"Built {text_test} (headless settings-text checks).", flush=True)
             update_test = output / "update_check_test.exe"
             run(common + ["-municode", "-Wl,--subsystem,console", str(ROOT / "tests" / "update_check_test.cpp"),
                           "-o", str(update_test)], cwd=ROOT, env=env)

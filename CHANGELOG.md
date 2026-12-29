@@ -8,6 +8,11 @@
 - **Profiles in the tray menu.** Profiles saved in ClickShade's `profiles` folder, where Export now starts, appear under **Profiles** with a check mark on the one in use. Choosing one applies it without a dialog. The submenu also saves the current settings as a profile and opens the folder. Settings that no saved profile holds are kept in the before-import backup first.
 - The key display shows scrolling with Ctrl, Alt, Shift or Win held (**Ctrl** **Scroll up**) when **Also show clicks and shortcut scrolling** is on. That switch was called **Also show mouse buttons**. Plain scrolling gets no label.
 
+### Improved
+
+- Text in the settings window is smoother: letters are smoothed in both directions and no longer have colored edges. It follows Windows' font smoothing switch.
+- Buttons and switches in the settings window appear in one step, without a flicker between background and text.
+
 ### Fixed
 
 - The key display no longer shows a lone **Ctrl**, **Shift**, **Alt** or **Win** after you held it for a click, a drag or the mouse wheel. Only a modifier that was really tapped on its own gets a label.
