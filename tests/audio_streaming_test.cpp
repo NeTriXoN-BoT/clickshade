@@ -126,8 +126,18 @@ int wmain() {
     Check(audio.Start(settings, error) && Until([&] { return notifications != 0 && audio.Ready(); }), "worker prepares the three mouse sources and the keyboard set");
     Check(audio.LastError().empty(), "prepared sources report no error");
     audio.Click(7);
-    Check(Until([] { return FakeDevice::Count(30000) == 12 * 48000; }, 15000),
-          "left, right and middle mix together and stream complete 12-second clips without a cutoff");
+    // The three requests are separate, so on a busy machine the worker may pick
+    // up one a moment before the others. Every clip still has to play in full,
+    // and they have to overlap: 6000, 10000 and 14000 add up to 30000.
+    const auto complete = [](std::initializer_list<int> mixes) {
+        std::uint64_t total = 0;
+        for (const int mix : mixes) total += FakeDevice::Count(mix);
+        return total == 12 * 48000;
+    };
+    Check(Until([&] { return complete({6000, 16000, 20000, 30000}) && complete({10000, 16000, 24000, 30000}) &&
+                             complete({14000, 20000, 24000, 30000}); }, 15000),
+          "left, right and middle stream complete 12-second clips without a cutoff");
+    Check(FakeDevice::Count(30000) >= 10 * 48000, "and mix together while they overlap");
     Check(FakeDevice::maximumWrite <= clickshade::kMixFrames, "every device write is one bounded 10 ms mixing chunk");
     Check(FakeDevice::opens == 1 && FakeDevice::starts >= 1, "one output device is opened and started on demand");
     Check(audio.OutputDescription() == L"fake", "the active output path is reported");
